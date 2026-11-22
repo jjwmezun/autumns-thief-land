@@ -7,6 +7,7 @@ add_executable(AutumnsThiefLand
     src/data.c
     src/engine.c
     src/inventory.c
+    src/layer.c
     src/main.c
     src/map.c
     src/player.c

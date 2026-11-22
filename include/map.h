@@ -3,12 +3,17 @@
 
 #include "tile.h"
 #include <stdint.h>
+#include "layer.h"
+
+#define MAX_LAYERS 8
 
 typedef struct map_t {
     tile_t * tiles;
     uint_fast16_t width;
     uint_fast16_t height;
     unsigned int palette;
+    layer_t layers[ MAX_LAYERS ];
+    unsigned int layer_count;
 } map_t;
 
 map_t create_map();

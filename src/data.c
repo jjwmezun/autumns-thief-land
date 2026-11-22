@@ -1,6 +1,7 @@
 #include <brotli/decode.h>
 #include "data.h"
 #include "engine.h"
+#include "layer.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -111,10 +112,6 @@ level_data_t data_get_level_data( unsigned int n )
 #define LAYER_PARSING_OBJECT_TYPE   1
 #define LAYER_PARSING_OBJECT_DATA   2
 
-#define LAYER_TYPE_BLOCK      0
-#define LAYER_TYPE_SPRITE     1
-#define LAYER_TYPE_BACKGROUND 2
-
 #define OBJECT_TYPE_UNIVERSAL_GEM_100 0
 
 #define OBJECT_TYPE_URBAN_GROUND   256
@@ -123,7 +120,9 @@ level_data_t data_get_level_data( unsigned int n )
 map_t data_get_map_data( uint32_t pointer )
 {
 	map_t map;
-	
+	map.layer_count = 0;
+	memset( map.layers, 0, sizeof( map.layers ) );
+
 	// Read main map options ( width, height, palette, tileset, layer count ).
 	map.width = get_uint16_from_bytes( data.data, pointer );
 	pointer += 2;
@@ -179,6 +178,17 @@ map_t data_get_map_data( uint32_t pointer )
 							}
 						}
 						engine_change_bg_layer_texture( current_gfx_layer, bgpixels, bg_gfx_data.width, bg_gfx_data.height, map.width, map.height, scrollx, 1.0f );
+					}
+					break;
+					case LAYER_TYPE_RAIN:
+					{
+						current_gfx_layer = engine_add_layer( GFX_LAYER_TYPE_RECT );
+						if ( map.layer_count >= MAX_LAYERS )
+						{
+							printf( "Maximum layer count reached.\n" );
+							exit( 1 );
+						}
+						map.layers[ map.layer_count++ ] = layer_add_rain( current_gfx_layer );
 					}
 					break;
 					default:

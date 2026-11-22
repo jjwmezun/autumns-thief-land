@@ -12,7 +12,7 @@
 #define MAX_RECTS 10000
 #define MAX_SPRITES 1000
 #define MAX_TILES 10000
-#define MAX_LAYERS 16
+#define MAX_GFX_LAYER 16
 #define INVENTORY_TILE_COUNT ( 62 * 4 + 10 )
 #define INVENTORY_SIZE sizeof( tile_graphic_t ) * INVENTORY_TILE_COUNT
 #define TILE_WIDTH 8.0f / WINDOW_WIDTH_PIXELS_F
@@ -95,6 +95,7 @@ typedef struct gfx_layer_t
 		{
 			uint_fast16_t count;
 			rect_graphic_t rect[ MAX_RECTS ];
+			rect_data_t data[ MAX_RECTS ];
 		}
 		rect;
 		struct
@@ -138,7 +139,7 @@ static void init_tile_renderer();
 static void render_bg_color();
 static void render_bg_layer( const bg_graphic_t * bg, const camera_t * camera );
 static void render_inventory();
-static void render_rects( const camera_t * camera );
+static void render_rects( const rect_graphic_t * rects, uint_fast16_t rects_count, const camera_t * camera );
 static void render_spotlight();
 static void render_sprites( const sprite_graphic_t * sprites, uint_fast16_t sprites_count, const camera_t * camera );
 static void render_tiles( const tile_graphic_t * tiles, uint_fast16_t tiles_count, const camera_t * camera );
@@ -162,8 +163,6 @@ static GLuint bg_color_vbo;
 static GLuint rect_program;
 static GLuint rect_vao;
 static GLuint rect_instances_vbo;
-static rect_graphic_t rects[ MAX_RECTS ];
-static rect_data_t rects_data[ MAX_RECTS ];
 static GLuint rect_camera_location;
 static GLuint rect_palette_index_location;
 static GLuint rect_palette_texture_location;
@@ -201,7 +200,7 @@ static tile_graphic_t inventory_tiles[ INVENTORY_TILE_COUNT ];
 static float palette_count = 0.0f;
 static float tile_animation = 0.0f;
 static size_t inventory_ptx_index;
-static gfx_layer_t layers[ MAX_LAYERS ];
+static gfx_layer_t layers[ MAX_GFX_LAYER ];
 static size_t layer_count = 0;
 static unsigned int last_bg_texture = 0;
 static struct
@@ -256,7 +255,7 @@ float get_tileset_universal_y( float y )
 
 unsigned int engine_add_layer( unsigned int type )
 {
-	if ( layer_count >= MAX_LAYERS )
+	if ( layer_count >= MAX_GFX_LAYER )
 	{
 		fprintf( stderr, "Maximum number of layers reached.\n" );
 		return 1;
@@ -278,23 +277,36 @@ unsigned int engine_add_layer( unsigned int type )
 	return layer_count++;
 }
 
-rect_gfx_id_t engine_add_rect( rect_t rect, unsigned int color )
+rect_gfx_id_t engine_add_rect( unsigned int layer, rect_t rect, unsigned int color, float alpha )
 {
-	if ( rects_count >= MAX_RECTS )
+	if ( layer >= layer_count )
+	{
+		fprintf( stderr, "Invalid layer index for adding rect: %u\n", layer );
+		return 1;
+	}
+
+	if ( layers[ layer ].type != GFX_LAYER_TYPE_RECT )
+	{
+		fprintf( stderr, "Invalid layer type for adding rect: %u\n", layers[ layer ].type );
+		return 1;
+	}
+
+	const unsigned int count = layers[ layer ].data.rect.count;
+	if ( count >= MAX_RECTS )
 	{
 		fprintf( stderr, "Maximum number of rects reached.\n" );
 		return 1;
 	}
 
-	rects_data[ rects_count ].abspos = rect;
+	layers[ layer ].data.rect.data[ count ].abspos = rect;
 	rect.w /= WINDOW_WIDTH_PIXELS_F;
 	rect.h /= WINDOW_HEIGHT_PIXELS_F;
 	rect.x = convert_graphic_x( rect.w, rect.x );
 	rect.y = convert_graphic_y( rect.h, rect.y );
-	rects[ rects_count ].rect = rect;
-	rects[ rects_count ].color_index = ( float )( color ) / 8.0f;
-	rects[ rects_count ].alpha = 0.5f;
-	return rects_count++;
+	layers[ layer ].data.rect.rect[ count ].rect = rect;
+	layers[ layer ].data.rect.rect[ count ].color_index = ( float )( color ) / 8.0f;
+	layers[ layer ].data.rect.rect[ count ].alpha = alpha;
+	return layers[ layer ].data.rect.count++;
 }
 
 sprite_id_t engine_add_sprite( unsigned int layer, rect_t pos, rect_t texcoords )
@@ -602,7 +614,7 @@ void engine_render( const struct camera_t * camera )
 {
 	// Clear the screen.
 	glClearColor( 0.0f, 0.0f, 0.0f, 1.0f );
-	glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+	glClear( GL_COLOR_BUFFER_BIT );
 
 	// Start rendering to framebuffer.
 	glBindFramebuffer( GL_FRAMEBUFFER, fbo[ 0 ] );
@@ -610,7 +622,7 @@ void engine_render( const struct camera_t * camera )
 
 	// Clear the screen.
 	glClearColor( 1.0f, 1.0f, 1.0f, 1.0f );
-	glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+	glClear( GL_COLOR_BUFFER_BIT );
 
 	// Render elements to framebuffer.
 	render_bg_color();
@@ -620,6 +632,9 @@ void engine_render( const struct camera_t * camera )
 	{
 		switch ( layers[ i ].type )
 		{
+			case GFX_LAYER_TYPE_RECT:
+				render_rects( layers[ i ].data.rect.rect, layers[ i ].data.rect.count, camera );
+			break;
 			case GFX_LAYER_TYPE_TILE:
 				render_tiles( layers[ i ].data.tile.tile, layers[ i ].data.tile.count, camera );
 			break;
@@ -636,7 +651,7 @@ void engine_render( const struct camera_t * camera )
 	glBindFramebuffer( GL_FRAMEBUFFER, fbo[ 1 ] );
 
 	// Clear the screen.
-	glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+	glClear( GL_COLOR_BUFFER_BIT );
 
 	if ( 1 )
 	{
@@ -784,41 +799,84 @@ void engine_set_palettes( unsigned char * colors, size_t count )
 	palette_count = ( float )( count );
 }
 
-void engine_set_rect_h( rect_gfx_id_t rect_id, float h )
+void engine_set_rect_h( unsigned int layer, rect_gfx_id_t rect_id, float h )
 {
-	if ( rect_id >= rects_count )
+	if ( layer >= layer_count )
+	{
+		fprintf( stderr, "Invalid layer index for adding rect: %u\n", layer );
+		exit( 1 );
+	}
+
+	if ( layers[ layer ].type != GFX_LAYER_TYPE_RECT )
+	{
+		fprintf( stderr, "Invalid layer type for adding rect: %u\n", layers[ layer ].type );
+		exit( 1 );
+	}
+
+	const unsigned int count = layers[ layer ].data.rect.count;
+	if ( rect_id >= count )
 	{
 		fprintf( stderr, "Invalid rect ID: %lu\n", rect_id );
 		return;
 	}
-	rects_data[ rect_id ].abspos.h = h;
-	rects[ rect_id ].rect.h = convert_graphic_h( h );
-	rects[ rect_id ].rect.y = convert_graphic_y
+
+	layers[ layer ].data.rect.data[ rect_id ].abspos.h = h;
+	layers[ layer ].data.rect.rect[ rect_id ].rect.h = convert_graphic_h( h );
+	layers[ layer ].data.rect.rect[ rect_id ].rect.y = convert_graphic_y
 	(
-		rects[ rect_id ].rect.h, rects_data[ rect_id ].abspos.y
+		layers[ layer ].data.rect.rect[ rect_id ].rect.h,
+		layers[ layer ].data.rect.data[ rect_id ].abspos.y
 	);
 }
 
-void engine_set_rect_x( rect_gfx_id_t rect_id, float x )
+void engine_set_rect_x( unsigned int layer, rect_gfx_id_t rect_id, float x )
 {
-	if ( rect_id >= rects_count )
+	if ( layer >= layer_count )
+	{
+		fprintf( stderr, "Invalid layer index for adding rect: %u\n", layer );
+		exit( 1 );
+	}
+
+	if ( layers[ layer ].type != GFX_LAYER_TYPE_RECT )
+	{
+		fprintf( stderr, "Invalid layer type for adding rect: %u\n", layers[ layer ].type );
+		exit( 1 );
+	}
+
+	const unsigned int count = layers[ layer ].data.rect.count;
+	if ( rect_id >= count )
 	{
 		fprintf( stderr, "Invalid rect ID: %lu\n", rect_id );
 		return;
 	}
-	rects_data[ rect_id ].abspos.x = x;
-	rects[ rect_id ].rect.x = convert_graphic_x( rects[ rect_id ].rect.w, x );
+
+	layers[ layer ].data.rect.data[ rect_id ].abspos.x = x;
+	layers[ layer ].data.rect.rect[ rect_id ].rect.x = convert_graphic_x( layers[ layer ].data.rect.rect[ rect_id ].rect.w, x );
 }
 
-void engine_set_rect_y( rect_gfx_id_t rect_id, float y )
+void engine_set_rect_y( unsigned int layer, rect_gfx_id_t rect_id, float y )
 {
-	if ( rect_id >= rects_count )
+	if ( layer >= layer_count )
+	{
+		fprintf( stderr, "Invalid layer index for adding rect: %u\n", layer );
+		exit( 1 );
+	}
+
+	if ( layers[ layer ].type != GFX_LAYER_TYPE_RECT )
+	{
+		fprintf( stderr, "Invalid layer type for adding rect: %u\n", layers[ layer ].type );
+		exit( 1 );
+	}
+
+	const unsigned int count = layers[ layer ].data.rect.count;
+	if ( rect_id >= count )
 	{
 		fprintf( stderr, "Invalid rect ID: %lu\n", rect_id );
 		return;
 	}
-	rects_data[ rect_id ].abspos.y = y;
-	rects[ rect_id ].rect.y = convert_graphic_y( rects[ rect_id ].rect.h, y );
+
+	layers[ layer ].data.rect.data[ rect_id ].abspos.y = y;
+	layers[ layer ].data.rect.rect[ rect_id ].rect.y = convert_graphic_y( layers[ layer ].data.rect.rect[ rect_id ].rect.h, y );
 }
 
 void engine_set_sprite_flip_x( unsigned int layer, sprite_id_t sprite_id, unsigned int flip_x )
@@ -1436,9 +1494,11 @@ static void init_framebuffers()
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
 	glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbtextures[ 0 ], 0 );
+	/*
 	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 0 ] );
 	glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification );
 	glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, rbo[ 0 ] );
+	*/
 	if( glCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE )
 	{
 		printf( "Error generating framebuffer.\n" );
@@ -1450,9 +1510,11 @@ static void init_framebuffers()
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
 	glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbtextures[ 1 ], 0 );
+	/*
 	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 1 ] );
 	glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification );
 	glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, rbo[ 1 ] );
+	*/
 	if( glCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE )
 	{
 		printf( "Error generating framebuffer.\n" );
@@ -1718,7 +1780,7 @@ static void init_spotlight()
 		"void main()\n"
 		"{\n"
 		"	float lighting = texture( u_texture, o_texcoord ).r;\n"
-		"	gl_FragColor = texture( u_fbtexture, o_texcoord ) * vec4( lighting, lighting, lighting, 1.0 );\n"
+		"	gl_FragColor = vec4( texture( u_fbtexture, o_texcoord ).rgb * vec3( lighting ), 1.0 );\n"
 		"}\n";
 	spotlight_program = create_shader_program( fb_vertex_shader, fb_fragment_shader );
 	glUseProgram( spotlight_program );
@@ -2084,7 +2146,7 @@ static void render_inventory()
 	glDrawElementsInstanced( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0, INVENTORY_TILE_COUNT );
 }
 
-static void render_rects( const camera_t * camera )
+static void render_rects( const rect_graphic_t * rects, uint_fast16_t rects_count, const camera_t * camera )
 {
 	glUseProgram( rect_program );
 
@@ -2176,15 +2238,19 @@ static void update_screen()
 	glActiveTexture( GL_TEXTURE2 );
 	glBindTexture( GL_TEXTURE_2D, fbtextures[ 0 ] );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
+	/*
 	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 0 ] );
 	glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification );
 	glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, rbo[ 0 ] );
+	*/
 	glActiveTexture( GL_TEXTURE3 );
 	glBindTexture( GL_TEXTURE_2D, fbtextures[ 1 ] );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
+	/*
 	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 1 ] );
 	glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification );
 	glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, rbo[ 1 ] );
+	*/
 }
 
 static void update_viewport()
