@@ -117,7 +117,10 @@ level_data_t data_get_level_data( unsigned int n )
 #define OBJECT_TYPE_URBAN_GROUND   256
 #define OBJECT_TYPE_URBAN_BUILDING 258
 
-map_t data_get_map_data( uint32_t pointer )
+#define OBJECT_TYPE_SPRITE_PLAYER 0
+#define OBJECT_TYPE_SPRITE_APPLE  1
+
+map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 {
 	map_t map;
 	map.layer_count = 0;
@@ -151,11 +154,17 @@ map_t data_get_map_data( uint32_t pointer )
 				switch ( layer_type )
 				{
 					case LAYER_TYPE_BLOCK:
-					case LAYER_TYPE_SPRITE:
 					{
 						const uint32_t scrollx = get_uint32_from_bytes( data.data, pointer );
 						pointer += 4;
 						current_gfx_layer = engine_add_layer( GFX_LAYER_TYPE_TILE );
+					}
+					break;
+					case LAYER_TYPE_SPRITE:
+					{
+						const uint32_t scrollx = get_uint32_from_bytes( data.data, pointer );
+						pointer += 4;
+						current_gfx_layer = engine_add_layer( GFX_LAYER_TYPE_SPRITE );
 					}
 					break;
 					case LAYER_TYPE_BACKGROUND:
@@ -672,6 +681,31 @@ map_t data_get_map_data( uint32_t pointer )
 					{
 						switch ( object_type )
 						{
+							case OBJECT_TYPE_SPRITE_PLAYER:
+							{
+								const uint16_t id = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t x = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Player sprite with id %u at x: %u, y: %u\n", id, x, y );
+								sprite_system_add_sprite( sprite_system, SPRITE_TYPE_PLAYER, current_gfx_layer, x, y );
+							}
+							break;
+							case OBJECT_TYPE_SPRITE_APPLE:
+							{
+								const uint16_t id = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t x = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint8_t dir = data.data[ pointer++ ];
+								printf( "Apple sprite with id %u at x: %u, y: %u, dir: %u\n", id, x, y, dir );
+								sprite_system_add_sprite( sprite_system, SPRITE_TYPE_APPLE, current_gfx_layer, x, y );
+							}
+							break;
 							default:
 							{
 								fprintf( stderr, "Unknown object type: %u for sprite layer type\n", object_type );

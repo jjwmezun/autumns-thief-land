@@ -7,11 +7,9 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include "rand.h"
-#include "sprite.h"
+#include "sprite_system.h"
 #include <string.h>
 #include "tile.h"
-
-#define SPRITE_COUNT 1
 
 static unsigned int running = 1;
 static float prev_ticks = 0.0f;
@@ -40,8 +38,9 @@ int main()
 	}
 
 	// Init level.
+	sprite_system_t sprite_system = { 0 };
 	level_data_t level_data = data_get_level_data( 0 );
-	map_t map = data_get_map_data( level_data.map_pointers[ 0 ] );
+	map_t map = data_get_map_data( level_data.map_pointers[ 0 ], &sprite_system );
 
 	// Init texture.
 	unsigned char pixels[ 1024 * 1024 ];
@@ -90,17 +89,6 @@ int main()
 
 	camera_t camera = { 0.0f, 0.0f, WINDOW_WIDTH_PIXELS_F, WINDOW_HEIGHT_PIXELS_F };
 
-	// Init sprites.
-	unsigned int sprite_gfx_layer = engine_add_layer( GFX_LAYER_TYPE_SPRITE );
-	sprite_t sprites[ SPRITE_COUNT ] = {
-		sprite_create( 16.0f, 15.0f, SPRITE_TYPE_PLAYER, sprite_gfx_layer ),
-		//sprite_create( 10.0f, 15.0f, SPRITE_TYPE_APPLE ),
-		//sprite_create( 22.0f, 15.0f, SPRITE_TYPE_POLLO_STILL ),
-		//sprite_create( 22.0f, 15.0f, SPRITE_TYPE_BEE_SPIN ),
-		//sprite_create( 22.0f, 15.0f, SPRITE_TYPE_POLLO_MOVE_HORIZONTAL ),
-		//sprite_create( 13.0f, 15.0f, SPRITE_TYPE_CRAB )
-	};
-
 	engine_set_palette_index( map.palette );
 	engine_set_bg_color_gradient
 	(
@@ -113,18 +101,7 @@ int main()
 	{
 		running = engine_loop();
 
-		// Update sprites.
-		for ( size_t i = 0; i < SPRITE_COUNT; ++i )
-		{
-			sprite_update( &map, &sprites[ i ], &camera );
-			for ( size_t j = 0; j < SPRITE_COUNT; ++j )
-			{
-				if ( i != j )
-				{
-					sprite_interact( &sprites[ i ], &sprites[ j ] );
-				}
-			}
-		}
+		sprite_system_update( &sprite_system, &map, &camera );
 
 		//engine_update_bg_layer_offset( -1.0f, -0.5f );
 		for ( size_t i = 0; i < map.layer_count; ++i )

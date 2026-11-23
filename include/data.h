@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 #include "map.h"
+#include "sprite_system.h"
 
 typedef struct data_t
 {
@@ -44,22 +45,12 @@ typedef struct level_data_t
 }
 level_data_t;
 
-typedef struct map_data_t
-{
-	uint16_t w;
-	uint16_t h;
-	uint8_t palette;
-	uint8_t tileset;
-	uint8_t layer_count;
-}
-map_data_t;
-
 unsigned int data_load();
 gfx_data_t data_get_background_gfx_data( unsigned int n );
 unsigned char * data_get_charset_gfx_data();
 unsigned char * data_get_tileset_block_gfx_data( unsigned int n );
 level_data_t data_get_level_data( unsigned int n );
-map_t data_get_map_data( uint32_t pointer );
+map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system );
 unsigned char * data_get_universal_block_gfx_data();
 size_t data_get_main_palette_count();
 unsigned char * data_get_main_palette_data();

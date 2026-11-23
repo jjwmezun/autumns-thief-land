@@ -7,7 +7,7 @@
 
 #include <stdio.h>
 
-sprite_t sprite_create( float x, float y, uint8_t type, unsigned int gfx_layer )
+sprite_t sprite_create( float x, float y, sprite_type_t type, unsigned int gfx_layer )
 {
 	// Convert to pixel coordinates.
 	x *= 16.0f;
@@ -88,6 +88,12 @@ sprite_t sprite_create( float x, float y, uint8_t type, unsigned int gfx_layer )
 		{
 			sprite.startspeed = 0.05f;
 			sprite.maxspeed = 0.5f;
+
+			sprite.graphics = engine_add_sprite(
+				gfx_layer,
+				( rect_t ){ sprite.x, sprite.y, sprite.w, sprite.h },
+				( rect_t ){ get_tileset_sprite_x( 0.0f ), get_tileset_sprite_y( 60.0f ), sprite.w, sprite.h }
+			);
 		}
 		break;
 		case SPRITE_TYPE_POLLO_STILL:
@@ -246,7 +252,24 @@ void sprite_update( map_t * map, sprite_t * sprite, camera_t * camera )
 				sprite_map_interaction( map, sprite );
 				sprite_move_in_direction( sprite );
 				sprite_turn_on_collision( sprite );
+
+				// Update animation.
+				++sprite->specific.apple.walktimer;
+				if ( sprite->specific.apple.walktimer == 0 )
+				{
+					++sprite->specific.apple.walkanimation;
+					const float srcx = sprite->specific.apple.walkanimation % 2 == 0
+						? 0.0f
+						: sprite->specific.apple.walkanimation == 1
+							? 16.0f
+							: 32.0f;
+					engine_set_sprite_src_x( sprite->gfx_layer, sprite->graphics, get_tileset_sprite_x( srcx ) );
+				}
 			}
+
+			engine_set_sprite_x( sprite->gfx_layer, sprite->graphics, sprite->x );
+			engine_set_sprite_y( sprite->gfx_layer, sprite->graphics, sprite->y - sprite->h );
+			engine_set_sprite_flip_x( sprite->gfx_layer, sprite->graphics, sprite->dirx );
 		}
 		break;
 		case ( SPRITE_TYPE_POLLO_STILL ):

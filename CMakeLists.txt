@@ -14,6 +14,7 @@ add_executable(AutumnsThiefLand
     src/rand.c
     src/spotlight.c
     src/sprite.c
+    src/sprite_system.c
     src/tile.c
 )
 set_property(TARGET AutumnsThiefLand PROPERTY C_STANDARD 23)

@@ -39,6 +39,8 @@
 #define SLOPEPOINTY( sprite ) ( ( ( sprite )->y ) - ( ( sprite )->hitbox.bpadding ) - 1.0f )
 #define SLOPEPOINTX( sprite ) ( ( ( sprite )->x ) + ( ( sprite )->w ) / 2.0f )
 
+typedef uint8_t sprite_type_t;
+
 typedef struct collision_t {
 	tile_t tile;
 	uint16_t x;
@@ -69,6 +71,12 @@ typedef struct sprite_t
 			unsigned int walkanimation : 2;
 		}
 		player;
+		struct
+		{
+			unsigned int walktimer : 3;
+			unsigned int walkanimation : 2;
+		}
+		apple;
 		struct
 		{
 			float origx;
@@ -154,7 +162,7 @@ typedef struct sprite_t
 }
 sprite_t;
 
-sprite_t sprite_create( float x, float y, uint8_t type, unsigned int gfx_layer );
+sprite_t sprite_create( float x, float y, sprite_type_t type, unsigned int gfx_layer );
 void sprite_update( map_t * map, sprite_t * sprite, camera_t * camera );
 void sprite_interact( sprite_t * a, sprite_t * b );
 
