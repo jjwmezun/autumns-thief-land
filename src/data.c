@@ -54,7 +54,7 @@ gfx_data_t data_get_background_gfx_data( unsigned int n )
 	const size_t toc_entry = 2
 		+ ( data_get_main_palette_count() * 4 )
 		+ ( data_get_overworld_palette_count() * 4 )
-		+ 32;
+		+ 24;
 	const uint32_t bg_start_pointer = get_uint32_from_bytes( data.data, toc_entry );
 	const uint32_t bg_pointer = get_uint32_from_bytes( data.data, bg_start_pointer + 1 + n * 4 );
 	size_t width = data.data[ bg_pointer ] * 8;
@@ -67,7 +67,7 @@ level_data_t data_get_level_data( unsigned int n )
 	const size_t toc_entry = 2
 		+ ( data_get_main_palette_count() * 4 )
 		+ ( data_get_overworld_palette_count() * 4 )
-		+ 36
+		+ 28
 		+ ( LEVEL_COUNT * 4 );
 	uint32_t level_pointer = get_uint32_from_bytes( data.data, toc_entry + n * 4 );
 	const uint32_t level_pointer_before_map_pointers = level_pointer;
@@ -114,8 +114,10 @@ level_data_t data_get_level_data( unsigned int n )
 
 #define OBJECT_TYPE_UNIVERSAL_GEM_100 0
 
-#define OBJECT_TYPE_URBAN_GROUND   256
+#define OBJECT_TYPE_CONCRETE_BLOCK 6
+#define OBJECT_TYPE_URBAN_GROUND   22
 #define OBJECT_TYPE_URBAN_BUILDING 258
+#define OBJECT_TYPE_ATTIC_GROUND_HORIZONTAL 26
 
 #define OBJECT_TYPE_SPRITE_PLAYER 0
 #define OBJECT_TYPE_SPRITE_APPLE  1
@@ -133,7 +135,6 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 	pointer += 2;
 	map.palette = data.data[ pointer++ ];
 	printf( "Palette: %u\n", map.palette );
-	const unsigned int tileset = data.data[ pointer++ ];
 	const unsigned int layer_count = data.data[ pointer++ ];
 
 	map.tiles = ( tile_t * )( calloc( map.width * map.height, sizeof( tile_t ) ));
@@ -157,7 +158,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 					{
 						const uint32_t scrollx = get_uint32_from_bytes( data.data, pointer );
 						pointer += 4;
-						current_gfx_layer = engine_add_layer( GFX_LAYER_TYPE_TILE );
+						current_gfx_layer = engine_add_layer( GFX_LAYER_TYPE_BLOCK );
 					}
 					break;
 					case LAYER_TYPE_SPRITE:
@@ -218,6 +219,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 				// If objectType is terminator, move to next layer.
 				if ( object_type == 0xFFFF )
 				{
+					engine_layer_sort( current_gfx_layer );
 					++current_layer_index;
 					state = LAYER_PARSING_LAYER_OPTIONS;
 				}
@@ -254,51 +256,105 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 										map.tiles[ ( yi * map.width ) + xi ] = create_100_gem_tile();
 										tile_t * tileref = &map.tiles[ ( yi * map.width ) + xi ];
 										( ( money_data_t * )( tileref->data ) )->gfx_layer = current_gfx_layer;
-										( ( money_data_t * )( tileref->data ) )->gfx1 = engine_add_tile
+										( ( money_data_t * )( tileref->data ) )->gfx = engine_add_block
 										(
 											current_gfx_layer,
 											( tile_gfx_args_t ) {
 												.x = 16.0f * ( float )( xi ),
 												.y = 16.0f * ( float )( yi ),
-												.srcx = get_tileset_universal_x( 0.0f ),
-												.srcy = get_tileset_universal_y( 1.0f ),
-												.animation = 5.0f
-											}
-										);
-										( ( money_data_t * )( tileref->data ) )->gfx2 = engine_add_tile
-										(
-											current_gfx_layer,
-											( tile_gfx_args_t ) {
-												.x = 16.0f * ( float )( xi ) + 8.0f,
-												.y = 16.0f * ( float )( yi ),
-												.srcx = get_tileset_universal_x( 5.0f ),
-												.srcy = get_tileset_universal_y( 1.0f ),
-												.animation = 5.0f
-											}
-										);
-										( ( money_data_t * )( tileref->data ) )->gfx3 = engine_add_tile
-										(
-											current_gfx_layer,
-											( tile_gfx_args_t ) {
-												.x = 16.0f * ( float )( xi ),
-												.y = 16.0f * ( float )( yi ) + 8.0f,
-												.srcx = get_tileset_universal_x( 10.0f ),
-												.srcy = get_tileset_universal_y( 1.0f ),
-												.animation = 5.0f
-											}
-										);
-										( ( money_data_t * )( tileref->data ) )->gfx4 = engine_add_tile
-										(
-											current_gfx_layer,
-											( tile_gfx_args_t ) {
-												.x = 16.0f * ( float )( xi ) + 8.0f,
-												.y = 16.0f * ( float )( yi ) + 8.0f,
-												.srcx = get_tileset_universal_x( 15.0f ),
-												.srcy = get_tileset_universal_y( 1.0f ),
-												.animation = 5.0f
+												.srcx = get_tileset_block_x( 1.0f ),
+												.srcy = get_tileset_block_y( 0.0f ),
+												.animation = 5.0f,
+												.priority = 0.5f
 											}
 										);
 									}
+								}
+							}
+							break;
+							case OBJECT_TYPE_CONCRETE_BLOCK:
+							{
+								const uint16_t id = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t x = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint8_t width = data.data[ pointer++ ];
+								const uint8_t height = data.data[ pointer++ ];
+								printf( "Concrete Block - ID: %u, X: %u, Y: %u, Width: %u, Height: %u\n", id, x, y, width, height );
+
+								for ( uint8_t yi = y; yi < height + y; ++yi )
+								{
+									for ( uint16_t xi = x; xi < width + x; ++xi )
+									{
+										map.tiles[ ( yi * map.width ) + xi ] = create_solid_tile();
+									}
+								}
+
+								engine_add_block
+								(
+									current_gfx_layer,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 0.0f ),
+										.srcy = get_tileset_block_y( 3.0f )
+									}
+								);
+								engine_add_block
+								(
+									current_gfx_layer,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + width - 1 ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 2.0f ),
+										.srcy = get_tileset_block_y( 3.0f )
+									}
+								);
+								engine_add_block
+								(
+									current_gfx_layer,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y + height - 1 ),
+										.srcx = get_tileset_block_x( 6.0f ),
+										.srcy = get_tileset_block_y( 3.0f )
+									}
+								);
+								engine_add_block
+								(
+									current_gfx_layer,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + width - 1 ),
+										.y = 16.0f * ( float )( y + height - 1 ),
+										.srcx = get_tileset_block_x( 8.0f ),
+										.srcy = get_tileset_block_y( 3.0f )
+									}
+								);
+
+								for ( uint16_t xi = x + 1; xi < width + x - 1; ++xi )
+								{
+									engine_add_block
+									(
+										current_gfx_layer,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( xi ),
+											.y = 16.0f * ( float )( y ),
+											.srcx = get_tileset_block_x( 1.0f ),
+											.srcy = get_tileset_block_y( 3.0f )
+										}
+									);
+									engine_add_block
+									(
+										current_gfx_layer,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( xi ),
+											.y = 16.0f * ( float )( y + height - 1 ),
+											.srcx = get_tileset_block_x( 7.0f ),
+											.srcy = get_tileset_block_y( 3.0f )
+										}
+									);
 								}
 							}
 							break;
@@ -323,87 +379,27 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 
 										if ( yi == y )
 										{
-											engine_add_tile
+											engine_add_block
 											(
 												current_gfx_layer,
 												( tile_gfx_args_t ) {
 													.x = 16.0f * ( float )( xi ),
 													.y = 16.0f * ( float )( yi ),
-													.srcx = get_tileset_block_x( 0.0f ),
-													.srcy = get_tileset_block_y( 0.0f )
-												}
-											);
-											engine_add_tile
-											(
-												current_gfx_layer,
-												( tile_gfx_args_t ) {
-													.x = 16.0f * ( float )( xi ) + 8.0f,
-													.y = 16.0f * ( float )( yi ),
-													.srcx = get_tileset_block_x( 1.0f ),
-													.srcy = get_tileset_block_y( 0.0f )
-												}
-											);
-											engine_add_tile
-											(
-												current_gfx_layer,
-												( tile_gfx_args_t ) {
-													.x = 16.0f * ( float )( xi ),
-													.y = 16.0f * ( float )( yi ) + 8.0f,
-													.srcx = get_tileset_block_x( 2.0f ),
-													.srcy = get_tileset_block_y( 0.0f )
-												}
-											);
-											engine_add_tile
-											(
-												current_gfx_layer,
-												( tile_gfx_args_t ) {
-													.x = 16.0f * ( float )( xi ) + 8.0f,
-													.y = 16.0f * ( float )( yi ) + 8.0f,
-													.srcx = get_tileset_block_x( 2.0f ),
+													.srcx = get_tileset_block_x( 32.0f ),
 													.srcy = get_tileset_block_y( 0.0f )
 												}
 											);
 										}
 										else
 										{
-											engine_add_tile
+											engine_add_block
 											(
 												current_gfx_layer,
 												( tile_gfx_args_t ) {
 													.x = 16.0f * ( float )( xi ),
 													.y = 16.0f * ( float )( yi ),
-													.srcx = get_tileset_block_x( 3.0f ),
-													.srcy = get_tileset_block_y( 0.0f )
-												}
-											);
-											engine_add_tile
-											(
-												current_gfx_layer,
-												( tile_gfx_args_t ) {
-													.x = 16.0f * ( float )( xi ) + 8.0f,
-													.y = 16.0f * ( float )( yi ),
-													.srcx = get_tileset_block_x( 3.0f ),
-													.srcy = get_tileset_block_y( 0.0f )
-												}
-											);
-											engine_add_tile
-											(
-												current_gfx_layer,
-												( tile_gfx_args_t ) {
-													.x = 16.0f * ( float )( xi ),
-													.y = 16.0f * ( float )( yi ) + 8.0f,
-													.srcx = get_tileset_block_x( 3.0f ),
-													.srcy = get_tileset_block_y( 0.0f )
-												}
-											);
-											engine_add_tile
-											(
-												current_gfx_layer,
-												( tile_gfx_args_t ) {
-													.x = 16.0f * ( float )( xi ) + 8.0f,
-													.y = 16.0f * ( float )( yi ) + 8.0f,
-													.srcx = get_tileset_block_x( 3.0f ),
-													.srcy = get_tileset_block_y( 0.0f )
+													.srcx = get_tileset_block_x( 32.0f ),
+													.srcy = get_tileset_block_y( 1.0f )
 												}
 											);
 										}
@@ -668,6 +664,80 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								);
 							}
 							break;
+							case OBJECT_TYPE_ATTIC_GROUND_HORIZONTAL:
+							{
+								const uint16_t id = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t x = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint8_t w = data.data[ pointer++ ];
+								printf( "Attic ground horizontal with id %u at x: %u, y: %u, w: %u\n", id, x, y, w );
+
+								for ( size_t xi = x; xi < x + w; ++xi )
+								{
+									map.tiles[ ( ( y + 1 ) * map.width ) + xi ] = create_solid_tile();
+									map.tiles[ ( ( y + 2 ) * map.width ) + xi ] = create_solid_tile();
+
+									engine_add_block
+									(
+										current_gfx_layer,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( xi ),
+											.y = 16.0f * ( float )( y ),
+											.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
+											.srcy = get_tileset_block_y( 4.0f ),
+											.priority = 0.5f
+										}
+									);
+									engine_add_block
+									(
+										current_gfx_layer,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( xi ),
+											.y = 16.0f * ( float )( y + 1 ),
+											.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
+											.srcy = get_tileset_block_y( 5.0f ),
+											.priority = 0.5f
+										}
+									);
+									engine_add_block
+									(
+										current_gfx_layer,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( xi ),
+											.y = 16.0f * ( float )( y + 1 ),
+											.srcx = get_tileset_block_x( xi % 2 == 0 ? 5.0f : 6.0f ),
+											.srcy = get_tileset_block_y( 8.0f ),
+											.priority = 0.25f
+										}
+									);
+									engine_add_block
+									(
+										current_gfx_layer,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( xi ),
+											.y = 16.0f * ( float )( y + 2 ),
+											.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
+											.srcy = get_tileset_block_y( 6.0f ),
+											.priority = 0.25f
+										}
+									);
+									engine_add_block
+									(
+										current_gfx_layer,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( xi ),
+											.y = 16.0f * ( float )( y + 3 ),
+											.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
+											.srcy = get_tileset_block_y( 7.0f ),
+											.priority = 0.25f
+										}
+									);
+								}
+							}
+							break;
 							default:
 							{
 								fprintf( stderr, "Unknown object type: %u for block layer type\n", object_type );
@@ -737,7 +807,7 @@ unsigned char * data_get_charset_gfx_data()
 		+ ( data_get_overworld_palette_count() * 4 )
 		+ 8;
 	const uint32_t pointer = get_uint32_from_bytes( data.data, after_palette_pointers );
-	return data_get_gfx_data( pointer, 512, 576 );
+	return data_get_gfx_data( pointer, 512, 1024 );
 }
 
 unsigned char * data_get_tileset_block_gfx_data( unsigned int n )
@@ -755,9 +825,9 @@ unsigned char * data_get_universal_block_gfx_data()
 	const size_t after_palette_pointers = 2
 		+ ( data_get_main_palette_count() * 4 )
 		+ ( data_get_overworld_palette_count() * 4 )
-		+ 20;
+		+ 16;
 	const uint32_t pointer = get_uint32_from_bytes( data.data, after_palette_pointers );
-	return data_get_gfx_data( pointer, 512, 64 );
+	return data_get_gfx_data( pointer, 1024, 1024 );
 }
 
 unsigned char * data_get_sprite_gfx_data()
@@ -765,9 +835,9 @@ unsigned char * data_get_sprite_gfx_data()
 	const size_t after_palette_pointers = 2
 		+ ( data_get_main_palette_count() * 4 )
 		+ ( data_get_overworld_palette_count() * 4 )
-		+ 16;
+		+ 20;
 	const uint32_t pointer = get_uint32_from_bytes( data.data, after_palette_pointers );
-	return data_get_gfx_data( pointer, 512, 768 );
+	return data_get_gfx_data( pointer, 512, 1024 );
 }
 
 size_t data_get_main_palette_count()

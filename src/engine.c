@@ -12,11 +12,14 @@
 #define MAX_RECTS 10000
 #define MAX_SPRITES 1000
 #define MAX_TILES 10000
+#define MAX_BLOCKS 10000
 #define MAX_GFX_LAYER 16
 #define INVENTORY_TILE_COUNT ( 62 * 4 + 10 )
 #define INVENTORY_SIZE sizeof( tile_graphic_t ) * INVENTORY_TILE_COUNT
 #define TILE_WIDTH 8.0f / WINDOW_WIDTH_PIXELS_F
 #define TILE_HEIGHT 8.0f / WINDOW_HEIGHT_PIXELS_F
+#define BLOCK_WIDTH 16.0f / WINDOW_WIDTH_PIXELS_F
+#define BLOCK_HEIGHT 16.0f / WINDOW_HEIGHT_PIXELS_F
 #define INVENTORY_X 8.0f
 #define INVENTORY_Y 248.0f
 #define INVENTORY_RIGHT ( WINDOW_WIDTH_PIXELS_F - 8.0f )
@@ -67,6 +70,7 @@ typedef struct tile_graphic_t
 	pair_t texpos;
 	float animation;
 	float animation_speed;
+	float priority;
 }
 tile_graphic_t;
 
@@ -107,6 +111,12 @@ typedef struct gfx_layer_t
 		struct
 		{
 			uint_fast16_t count;
+			tile_graphic_t block[ MAX_BLOCKS ];
+		}
+		block;
+		struct
+		{
+			uint_fast16_t count;
 			sprite_graphic_t sprite[ MAX_SPRITES ];
 			sprite_data_t data[ MAX_SPRITES ];
 		}
@@ -117,18 +127,22 @@ typedef struct gfx_layer_t
 }
 gfx_layer_t;
 
+static int compare_blocks( const void * a, const void * b );
 static float convert_graphic_h( float h );
 static float convert_graphic_x( float w, float x );
 static float convert_graphic_y( float h, float y );
 static GLuint create_shader_program( const char * vertex_shader_src, const char * fragment_shader_src );
 static GLuint get_bg_texture_from_id( unsigned int texture_id );
 static unsigned int get_bg_texture_num_from_id( unsigned int texture_id );
+static float get_block_x( float x );
+static float get_block_y( float y );
 static float get_tile_x( float x );
 static float get_tile_y( float y );
 static float get_tile_srcx( float srcx );
 static float get_tile_srcy( float srcy );
 static void init_bg_color_renderer();
 static void init_bg_layer_renderer();
+static void init_block_renderer();
 static void init_blur();
 static void init_framebuffers();
 static void init_inventory();
@@ -138,6 +152,7 @@ static void init_sprite_renderer();
 static void init_tile_renderer();
 static void render_bg_color();
 static void render_bg_layer( const bg_graphic_t * bg, const camera_t * camera );
+static void render_blocks( const tile_graphic_t * tiles, uint_fast16_t tiles_count, const camera_t * camera );
 static void render_inventory();
 static void render_rects( const rect_graphic_t * rects, uint_fast16_t rects_count, const camera_t * camera );
 static void render_spotlight();
@@ -180,6 +195,12 @@ static GLuint tile_instances_vbo;
 static GLuint tile_palette_index_location;
 static GLuint tile_camera_location;
 static GLuint tile_animation_location;
+static GLuint block_program;
+static GLuint block_vao;
+static GLuint block_instances_vbo;
+static GLuint block_palette_index_location;
+static GLuint block_camera_location;
+static GLuint block_animation_location;
 static GLuint bg_layer_program;
 static GLuint bg_layer_vao;
 static GLuint bg_layer_palette_index_location;
@@ -215,12 +236,12 @@ static struct
 
 float get_tileset_sprite_x( float x )
 {
-	return x;
+	return x + 1024.0f;
 };
 
 float get_tileset_sprite_y( float y )
 {
-	return y + 64.0f;
+	return y;
 };
 
 float get_tileset_charset_x( float x )
@@ -235,12 +256,12 @@ float get_tileset_charset_y( float y )
 
 float get_tileset_block_x( float x )
 {
-	return x * 8.0f + 512.0f;
+	return x * 16.0f;
 };
 
 float get_tileset_block_y( float y )
 {
-	return y * 8.0f + 576.0f;
+	return y * 16.0f;
 };
 
 float get_tileset_universal_x( float x )
@@ -252,6 +273,40 @@ float get_tileset_universal_y( float y )
 {
 	return y * 8.0f;
 };
+
+block_id_t engine_add_block( unsigned int layer, tile_gfx_args_t args )
+{
+	if ( layer >= layer_count )
+	{
+		fprintf( stderr, "Invalid layer index for adding tile: %u\n", layer );
+		return 1;
+	}
+
+	if ( layers[ layer ].type != GFX_LAYER_TYPE_BLOCK )
+	{
+		fprintf( stderr, "Invalid layer type for adding tile: %u\n", layers[ layer ].type );
+		return 1;
+	}
+
+	const unsigned int count = layers[ layer ].data.block.count;
+	if ( count >= MAX_BLOCKS )
+	{
+		fprintf( stderr, "Maximum number of tiles reached.\n" );
+		return 1;
+	}
+
+	layers[ layer ].data.block.block[ count ].pos.x = args.x;
+	layers[ layer ].data.block.block[ count ].pos.y = args.y;
+	layers[ layer ].data.block.block[ count ].pos.x = get_block_x( args.x );
+	layers[ layer ].data.block.block[ count ].pos.y = get_block_y( args.y );
+	layers[ layer ].data.block.block[ count ].texpos.x = get_tile_srcx( args.srcx );
+	layers[ layer ].data.block.block[ count ].texpos.y = get_tile_srcy( args.srcy );
+	layers[ layer ].data.block.block[ count ].animation = args.animation;
+	layers[ layer ].data.block.block[ count ].animation_speed = args.animation_speed == 0.0f ? 8.0f : args.animation_speed;
+	layers[ layer ].data.block.block[ count ].priority = args.priority;
+	
+	return layers[ layer ].data.block.count++;
+}
 
 unsigned int engine_add_layer( unsigned int type )
 {
@@ -339,10 +394,10 @@ sprite_id_t engine_add_sprite( unsigned int layer, rect_t pos, rect_t texcoords 
 	pos.x = convert_graphic_x( pos.w, pos.x );
 	pos.y = convert_graphic_y( pos.h, pos.y );
 	sprite_graphic->rect = pos;
-	texcoords.w /= 1024.0f;
-	texcoords.h /= 1024.0f;
-	texcoords.x /= 1024.0f;
-	texcoords.y /= 1024.0f;
+	texcoords.w /= 2048.0f;
+	texcoords.h /= 2048.0f;
+	texcoords.x /= 2048.0f;
+	texcoords.y /= 2048.0f;
 	sprite_graphic->texcoords = texcoords;
 	sprite_graphic->flip = ( pair_t ){ 1.0f, 1.0f };
 
@@ -454,7 +509,7 @@ void engine_change_texture( const unsigned char * pixels )
 		glGenTextures( 1, &main_texture );
 	}
 	glBindTexture( GL_TEXTURE_2D, main_texture );
-	glTexImage2D( GL_TEXTURE_2D, 0, GL_RED, 1024, 1024, 0, GL_RED, GL_UNSIGNED_BYTE, pixels );
+	glTexImage2D( GL_TEXTURE_2D, 0, GL_RED, 2048, 2048, 0, GL_RED, GL_UNSIGNED_BYTE, pixels );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
 }
@@ -494,6 +549,7 @@ int engine_init( const char * title )
 	init_bg_layer_renderer();
 	init_sprite_renderer();
 	init_tile_renderer();
+	init_block_renderer();
 	init_spotlight();
 	init_framebuffers();
 	init_inventory();
@@ -505,6 +561,39 @@ int engine_init( const char * title )
 	// Make sure vsync is off.
 	SDL_GL_SetSwapInterval( 0 );
 	return 0;
+}
+
+void engine_layer_sort( unsigned int layer )
+{
+	if ( layer >= layer_count )
+	{
+		fprintf( stderr, "Invalid layer index: %u\n", layer );
+		return;
+	}
+
+	switch ( layers[ layer ].type )
+	{
+		case GFX_LAYER_TYPE_RECT:
+			// Sort rect objects in this layer.
+			break;
+		case GFX_LAYER_TYPE_SPRITE:
+			// Sort sprite objects in this layer.
+			break;
+		case GFX_LAYER_TYPE_TILE:
+			// Sort tile objects in this layer.
+			break;
+		case GFX_LAYER_TYPE_BG:
+			// Sort background objects in this layer.
+			break;
+		case GFX_LAYER_TYPE_BLOCK:
+		{
+			qsort( layers[ layer ].data.block.block, layers[ layer ].data.block.count, sizeof( tile_graphic_t ), compare_blocks );
+		}
+		break;
+		default:
+			fprintf( stderr, "Unknown layer type: %u\n", layers[ layer ].type );
+		break;
+	}
 }
 
 void engine_lv_inventory_update( uint_fast32_t pts )
@@ -637,6 +726,9 @@ void engine_render( const struct camera_t * camera )
 			break;
 			case GFX_LAYER_TYPE_TILE:
 				render_tiles( layers[ i ].data.tile.tile, layers[ i ].data.tile.count, camera );
+			break;
+			case GFX_LAYER_TYPE_BLOCK:
+				render_blocks( layers[ i ].data.block.block, layers[ i ].data.block.count, camera );
 			break;
 			case GFX_LAYER_TYPE_SPRITE:
 				render_sprites( layers[ i ].data.sprite.sprite, layers[ i ].data.sprite.count, camera );
@@ -772,6 +864,30 @@ void engine_set_bg_color_gradient( unsigned int direction, color_t start, color_
 
 	// Unbind VBO.
 	glBindBuffer( GL_ARRAY_BUFFER, 0 );
+}
+
+void engine_set_block_y( unsigned int layer, tile_id_t id, float y )
+{
+	if ( layer >= layer_count )
+	{
+		fprintf( stderr, "Invalid layer ID: %u\n", layer );
+		return;
+	}
+
+	if ( layers[ layer ].type != GFX_LAYER_TYPE_BLOCK )
+	{
+		fprintf( stderr, "Layer is not a block layer: %u\n", layer );
+		return;
+	}
+
+	const tile_id_t count = layers[ layer ].data.tile.count;
+	if ( id >= count )
+	{
+		fprintf( stderr, "Invalid tile ID: %lu\n", id );
+		return;
+	}
+
+	layers[ layer ].data.tile.tile[ id ].pos.y = convert_graphic_y( 16.0f, y );
 }
 
 void engine_set_blur_zoom( float zoom )
@@ -925,7 +1041,7 @@ void engine_set_sprite_src_h( unsigned int layer, sprite_id_t sprite_id, float h
 	}
 
 	layers[ layer ].data.sprite.data[ sprite_id ].texcoords.h = h;
-	layers[ layer ].data.sprite.sprite[ sprite_id ].texcoords.h = h / 1024.0f;
+	layers[ layer ].data.sprite.sprite[ sprite_id ].texcoords.h = h / 2048.0f;
 }
 
 void engine_set_sprite_src_x( unsigned int layer, sprite_id_t sprite_id, float x )
@@ -950,7 +1066,7 @@ void engine_set_sprite_src_x( unsigned int layer, sprite_id_t sprite_id, float x
 	}
 
 	layers[ layer ].data.sprite.data[ sprite_id ].texcoords.x = x;
-	layers[ layer ].data.sprite.sprite[ sprite_id ].texcoords.x = x / 1024.0f;
+	layers[ layer ].data.sprite.sprite[ sprite_id ].texcoords.x = x / 2048.0f;
 }
 
 void engine_set_sprite_h( unsigned int layer, sprite_id_t sprite_id, float h )
@@ -1098,6 +1214,18 @@ unsigned int input_pressed_up()
 	return pressed.up;
 }
 
+static int compare_blocks( const void * a, const void * b )
+{
+	const tile_graphic_t * ba = a;
+	const tile_graphic_t * bb = b;
+	if ( ba->priority > bb->priority )
+		return -1;
+	else if ( ba->priority < bb->priority )
+		return 1;
+	else
+		return 0;
+}
+
 static float convert_graphic_h( float h )
 {
 	return h /= WINDOW_HEIGHT_PIXELS_F;
@@ -1168,6 +1296,16 @@ static unsigned int get_bg_texture_num_from_id( unsigned int texture_id )
 	}
 }
 
+static float get_block_x( float x )
+{
+	return convert_graphic_x( BLOCK_WIDTH, x );
+}
+
+static float get_block_y( float y )
+{
+	return convert_graphic_y( BLOCK_HEIGHT, y );
+}
+
 static float get_tile_x( float x )
 {
 	return convert_graphic_x( TILE_WIDTH, x );
@@ -1180,12 +1318,12 @@ static float get_tile_y( float y )
 
 static float get_tile_srcx( float srcx )
 {
-	return srcx / 1024.0f;
+	return srcx / 2048.0f;
 }
 
 static float get_tile_srcy( float srcy )
 {
-	return srcy / 1024.0f;
+	return srcy / 2048.0f;
 }
 
 static void init_bg_color_renderer()
@@ -1355,6 +1493,139 @@ static void init_bg_layer_renderer()
 		0.0f, 1.0f, 0.0f,
 		0.0f, 0.0f, 1.0f
 	} );
+}
+
+static void init_block_renderer()
+{
+	const char * vertex_shader_src = "#version 330\n"
+		"layout(location = 0) in vec2 i_position;\n"
+		"layout(location = 1) in vec2 i_texture_coords;\n"
+		"layout(location = 2) in vec2 i_pos;\n"
+		"layout(location = 3) in vec2 i_texcoords;\n"
+		"layout(location = 4) in float i_animation;\n"
+		"layout(location = 5) in float i_animation_speed;\n"
+		"layout(location = 6) in float i_priority;\n"
+		"\n"
+		"uniform float u_animation;\n"
+		"uniform vec2 u_camera;\n"
+		"\n"
+		"out vec2 o_texture_coords;\n"
+		"\n"
+		"void main()\n"
+		"{\n"
+		"	mat3 model = mat3(\n"
+		"		16.0 / 512.0f, 0.0, i_pos.x,\n"
+		"		0.0, 16.0 / 288.0f, i_pos.y,\n"
+		"		0.0, 0.0, 1.0\n"
+		"	);\n"
+		"	mat3 cam = mat3(\n"
+		"		1.0, 0.0, -u_camera.x,\n"
+		"		0.0, 1.0, u_camera.y,\n"
+		"		0.0, 0.0, 1.0\n"
+		"	);\n"
+		"	mat3 texmodel = mat3(\n"
+		"		16.0 / 2048, 0.0, i_texcoords.x,\n"
+		"		0.0, 16.0 / 2048, i_texcoords.y,\n"
+		"		0.0, 0.0, 1.0\n"
+		"	);\n"
+		"	vec3 pos = vec3( i_position, 1.0 ) * model * cam;\n"
+		"	gl_Position = vec4( pos.xy, i_priority, 1.0 );\n"
+		"	float animation = 0.0;\n"
+		"	if ( i_animation > 0.0 ) {\n"
+		"		animation = mod( floor( u_animation / i_animation_speed ), i_animation ) / 128.0;\n"
+		"	}\n"
+		"	mat3 animation_model = mat3(\n"
+		"		vec3( 1.0, 0.0, animation ),\n"
+		"		vec3( 0.0, 1.0, 0.0 ),\n"
+		"		vec3( 0.0, 0.0, 1.0 )\n"
+		"	);\n"
+		"	vec3 tex = vec3( i_texture_coords, 1.0 ) * texmodel * animation_model;\n"
+		"	o_texture_coords = tex.xy;\n"
+		"}\n";
+	
+	const char * fragment_shader_src = "#version 330\n"
+		"\n"
+		"in vec2 o_texture_coords;\n"
+		"\n"
+		"uniform sampler2D u_texture;\n"
+		"uniform sampler2D u_palette_texture;\n"
+		"uniform float u_palette_index;\n"
+		"\n"
+		"void main()\n"
+		"{\n"
+		"	float color_index = texture( u_texture, o_texture_coords ).r;\n"
+		"	if ( color_index == 0.0f )\n"
+		"	{\n"
+		"		discard;\n"
+		"		return;\n"
+		"	}\n"
+		"	gl_FragColor = texture(\n"
+		"		u_palette_texture,\n"
+		"		vec2( color_index, u_palette_index )\n"
+		"	);\n"
+		"}\n";
+	
+	block_program = create_shader_program( vertex_shader_src, fragment_shader_src );
+
+	glUseProgram( block_program );
+
+	float vertices[] = {
+		-1.0f, -1.0f, 0.0f, 1.0f, // Lower left
+		1.0f, -1.0f, 1.0f, 1.0f,  // Lower right
+		1.0f, 1.0f, 1.0f, 0.0f,   // Upper right
+		-1.0f, 1.0f, 0.0f, 0.0f,  // Upper left
+	};
+
+	int indices[] = {
+		0, 1, 3,
+		1, 2, 3
+	};
+
+	glGenVertexArrays( 1, &block_vao );
+	glBindVertexArray( block_vao );
+	GLuint vbo;
+	glGenBuffers( 1, &vbo );
+	glBindBuffer( GL_ARRAY_BUFFER, vbo );
+	glBufferData( GL_ARRAY_BUFFER, sizeof( vertices ), vertices, GL_STATIC_DRAW );
+	glVertexAttribPointer( 0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( float ), 0 );
+	glEnableVertexAttribArray( 0 );
+	glVertexAttribPointer( 1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( float ), ( void * )( 2 * sizeof( float ) ) );
+	glEnableVertexAttribArray( 1 );
+	GLuint ebo;
+	glGenBuffers( 1, &ebo );
+	glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, ebo );
+	glBufferData( GL_ELEMENT_ARRAY_BUFFER, sizeof( indices ), indices, GL_STATIC_DRAW );
+
+	glGenBuffers( 1, &block_instances_vbo );
+	glBindBuffer( GL_ARRAY_BUFFER, block_instances_vbo );
+	glVertexAttribPointer( 2, 2, GL_FLOAT, GL_FALSE, sizeof( tile_graphic_t ), 0 );
+	glEnableVertexAttribArray( 2 );
+	glVertexAttribDivisor( 2, 1 );
+	glVertexAttribPointer( 3, 2, GL_FLOAT, GL_FALSE, sizeof( tile_graphic_t ), ( void * )( sizeof( pair_t ) ) );
+	glEnableVertexAttribArray( 3 );
+	glVertexAttribDivisor( 3, 1 );
+	glVertexAttribPointer( 4, 1, GL_FLOAT, GL_FALSE, sizeof( tile_graphic_t ), ( void * )( 2 * sizeof( pair_t ) ) );
+	glEnableVertexAttribArray( 4 );
+	glVertexAttribDivisor( 4, 1 );
+	glVertexAttribPointer( 5, 1, GL_FLOAT, GL_FALSE, sizeof( tile_graphic_t ), ( void * )( 2 * sizeof( pair_t ) + sizeof( float ) ) );
+	glEnableVertexAttribArray( 5 );
+	glVertexAttribDivisor( 5, 1 );
+	glVertexAttribPointer( 6, 1, GL_FLOAT, GL_FALSE, sizeof( tile_graphic_t ), ( void * )( 2 * sizeof( pair_t ) + 2 * sizeof( float ) ) );
+	glEnableVertexAttribArray( 6 );
+	glVertexAttribDivisor( 6, 1 );
+    glBindBuffer( GL_ARRAY_BUFFER, 0 );
+
+	GLuint block_u_texture_location = glGetUniformLocation( block_program, "u_texture" );
+	glUniform1i( block_u_texture_location, 0 );
+	GLuint block_u_palette_texture_location = glGetUniformLocation( block_program, "u_palette_texture" );
+	glUniform1i( block_u_palette_texture_location, 1 );
+	block_palette_index_location = glGetUniformLocation( block_program, "u_palette_index" );
+	block_animation_location = glGetUniformLocation( block_program, "u_animation" );
+	glUniform1f( block_animation_location, 0.0f );
+
+	// Set up camera uniform.
+	block_camera_location = glGetUniformLocation( block_program, "u_camera" );
+	glUniform2f( block_camera_location, 0.0f, 0.0f );
 }
 
 static void init_blur()
@@ -1971,15 +2242,15 @@ static void init_tile_renderer()
 		"		0.0, 0.0, 1.0\n"
 		"	);\n"
 		"	mat3 texmodel = mat3(\n"
-		"		8.0 / 1024, 0.0, i_texcoords.x,\n"
-		"		0.0, 8.0 / 1024, i_texcoords.y,\n"
+		"		8.0 / 2048, 0.0, i_texcoords.x,\n"
+		"		0.0, 8.0 / 2048, i_texcoords.y,\n"
 		"		0.0, 0.0, 1.0\n"
 		"	);\n"
 		"	vec3 pos = vec3( i_position, 1.0 ) * model * cam;\n"
 		"	gl_Position = vec4( pos.xy, 0.0, 1.0 );\n"
 		"	float animation = 0.0;\n"
 		"	if ( i_animation > 0.0 ) {\n"
-		"		animation = mod( floor( u_animation / i_animation_speed ), i_animation ) / 128.0;\n"
+		"		animation = mod( floor( u_animation / i_animation_speed ), i_animation ) / 256.0;\n"
 		"	}\n"
 		"	mat3 animation_model = mat3(\n"
 		"		vec3( 1.0, 0.0, animation ),\n"
@@ -2127,6 +2398,26 @@ static void render_bg_layer( const bg_graphic_t * bg, const camera_t * camera )
 	// Draw graphics.
 	glBindVertexArray( bg_layer_vao );
 	glDrawElements( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0 );
+}
+
+static void render_blocks( const tile_graphic_t * tiles, uint_fast16_t tiles_count, const camera_t * camera )
+{
+	glUseProgram( block_program );
+
+	// Update camera.
+	glUniform2f( block_camera_location, camera->x * 2.0f / WINDOW_WIDTH_PIXELS_F, camera->y * 2.0f / WINDOW_HEIGHT_PIXELS_F );
+
+	glUniform1f( block_palette_index_location, palette_index );
+	glUniform1f( block_animation_location, tile_animation );
+
+	// Update graphics data.
+	glActiveTexture( GL_TEXTURE0 );
+	glBindBuffer( GL_ARRAY_BUFFER, block_instances_vbo );
+	glBufferData( GL_ARRAY_BUFFER, sizeof( tile_graphic_t ) * tiles_count, tiles, GL_STATIC_DRAW );
+
+	// Draw graphics.
+	glBindVertexArray( block_vao );
+	glDrawElementsInstanced( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0, tiles_count );
 }
 
 static void render_inventory()

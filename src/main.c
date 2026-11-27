@@ -43,38 +43,30 @@ int main()
 	map_t map = data_get_map_data( level_data.map_pointers[ 0 ], &sprite_system );
 
 	// Init texture.
-	unsigned char pixels[ 1024 * 1024 ];
-	memset( pixels, 0, 1024 * 1024 );
+	unsigned char pixels[ 2048 * 2048 ];
+	memset( pixels, 0, 2048 * 2048 );
 	unsigned char * block_gfx_data = data_get_universal_block_gfx_data();
-	for ( size_t y = 0; y < 64; ++y )
+	for ( size_t y = 0; y < 1024; ++y )
 	{
-		for ( size_t x = 0; x < 512; ++x )
+		for ( size_t x = 0; x < 1024; ++x )
 		{
-			pixels[ y * 1024 + x ] = block_gfx_data[ y * 512 + x ] * 32;
-		}
-	}
-	unsigned char * tileset_gfx_data = data_get_tileset_block_gfx_data( 0 );
-	for ( size_t y = 0; y < 256; ++y )
-	{
-		for ( size_t x = 0; x < 512; ++x )
-		{
-			pixels[ ( y + 576 ) * 1024 + x + 512 ] = tileset_gfx_data[ y * 512 + x ] * 32;
-		}
-	}
-	unsigned char * charset_gfx_data = data_get_charset_gfx_data();
-	for ( size_t y = 0; y < 576; ++y )
-	{
-		for ( size_t x = 0; x < 512; ++x )
-		{
-			pixels[ y * 1024 + 512 + x ] = charset_gfx_data[ y * 512 + x ] * 32;
+			pixels[ y * 2048 + x ] = block_gfx_data[ y * 1024 + x ] * 32;
 		}
 	}
 	unsigned char * sprite_gfx_data = data_get_sprite_gfx_data();
-	for ( size_t y = 0; y < 512; ++y )
+	for ( size_t y = 0; y < 1024; ++y )
 	{
 		for ( size_t x = 0; x < 512; ++x )
 		{
-			pixels[ ( y + 64 ) * 1024 + x ] = sprite_gfx_data[ y * 512 + x ] * 32;
+			pixels[ y * 2048 + 1024 + x ] = sprite_gfx_data[ y * 512 + x ] * 32;
+		}
+	}
+	unsigned char * charset_gfx_data = data_get_charset_gfx_data();
+	for ( size_t y = 0; y < 1024; ++y )
+	{
+		for ( size_t x = 0; x < 512; ++x )
+		{
+			pixels[ y * 2048 + 1536 + x ] = charset_gfx_data[ y * 512 + x ] * 32;
 		}
 	}
 	engine_change_texture( pixels );

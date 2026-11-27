@@ -8,6 +8,7 @@
 #define GFX_LAYER_TYPE_SPRITE 1
 #define GFX_LAYER_TYPE_TILE 2
 #define GFX_LAYER_TYPE_BG 3
+#define GFX_LAYER_TYPE_BLOCK 4
 
 struct camera_t;
 
@@ -32,6 +33,7 @@ color_t;
 typedef uint_fast16_t rect_gfx_id_t;
 typedef uint_fast16_t sprite_id_t;
 typedef uint_fast16_t tile_id_t;
+typedef uint_fast16_t block_id_t;
 
 typedef struct tile_gfx_args_t
 {
@@ -41,6 +43,7 @@ typedef struct tile_gfx_args_t
 	float srcy;
 	float animation;
 	float animation_speed;
+	float priority;
 }
 tile_gfx_args_t;
 
@@ -52,6 +55,7 @@ float get_tileset_block_x( float x );
 float get_tileset_block_y( float y );
 float get_tileset_universal_x( float x );
 float get_tileset_universal_y( float y );
+block_id_t engine_add_block( unsigned int layer, tile_gfx_args_t args );
 unsigned int engine_add_layer( unsigned int type );
 rect_gfx_id_t engine_add_rect( unsigned int layer, rect_t rect, unsigned int color, float alpha );
 sprite_id_t engine_add_sprite( unsigned int layer, rect_t pos, rect_t texcoords );
@@ -70,11 +74,13 @@ void engine_change_bg_layer_texture
 void engine_change_texture( const unsigned char * pixels );
 float engine_get_ticks();
 int engine_init( const char * title );
+void engine_layer_sort( unsigned int layer );
 void engine_lv_inventory_update( uint_fast32_t pts );
 int engine_loop();
 void engine_render( const struct camera_t * camera );
 void engine_set_bg_color( float r, float g, float b, float a );
 void engine_set_bg_color_gradient( unsigned int direction, color_t start, color_t end );
+void engine_set_block_y( unsigned int layer, tile_id_t id, float y );
 void engine_set_blur_zoom( float zoom );
 void engine_set_rect_h( unsigned int layer, rect_gfx_id_t rect_id, float h );
 void engine_set_rect_x( unsigned int layer, rect_gfx_id_t rect_id, float x );
