@@ -39,7 +39,7 @@ int main()
 
 	// Init level.
 	sprite_system_t sprite_system = { 0 };
-	level_data_t level_data = data_get_level_data( 0 );
+	level_data_t level_data = data_get_level_data( 2 );
 	map_t map = data_get_map_data( level_data.map_pointers[ 0 ], &sprite_system );
 
 	// Init texture.

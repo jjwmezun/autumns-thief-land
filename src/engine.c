@@ -13,7 +13,9 @@
 #define MAX_SPRITES 1000
 #define MAX_TILES 10000
 #define MAX_BLOCKS 10000
-#define MAX_GFX_LAYER 16
+#define MAX_GFX_LAYER 4
+#define MAX_BLOCK_LAYERS 2
+#define MAX_SPRITE_LAYERS 2
 #define INVENTORY_TILE_COUNT ( 62 * 4 + 10 )
 #define INVENTORY_SIZE sizeof( tile_graphic_t ) * INVENTORY_TILE_COUNT
 #define TILE_WIDTH 8.0f / WINDOW_WIDTH_PIXELS_F
@@ -90,6 +92,22 @@ typedef struct bg_graphic_t
 }
 bg_graphic_t;
 
+
+typedef struct block_layer_t
+{
+	uint_fast16_t count;
+	tile_graphic_t block[ MAX_BLOCKS ];
+}
+block_layer_t;
+
+typedef struct sprite_layer_t
+{
+	uint_fast16_t count;
+	sprite_graphic_t sprite[ MAX_SPRITES ];
+	sprite_data_t data[ MAX_SPRITES ];
+}
+sprite_layer_t;
+
 typedef struct gfx_layer_t
 {
 	unsigned int type;
@@ -108,19 +126,8 @@ typedef struct gfx_layer_t
 			tile_graphic_t tile[ MAX_TILES ];
 		}
 		tile;
-		struct
-		{
-			uint_fast16_t count;
-			tile_graphic_t block[ MAX_BLOCKS ];
-		}
-		block;
-		struct
-		{
-			uint_fast16_t count;
-			sprite_graphic_t sprite[ MAX_SPRITES ];
-			sprite_data_t data[ MAX_SPRITES ];
-		}
-		sprite;
+		block_layer_t block;
+		sprite_layer_t sprite;
 		bg_graphic_t bg;
 	}
 	data;
@@ -221,8 +228,12 @@ static tile_graphic_t inventory_tiles[ INVENTORY_TILE_COUNT ];
 static float palette_count = 0.0f;
 static float tile_animation = 0.0f;
 static size_t inventory_ptx_index;
-static gfx_layer_t layers[ MAX_GFX_LAYER ];
-static size_t layer_count = 0;
+static gfx_layer_t bg_layers[ MAX_GFX_LAYER ];
+static size_t bg_layer_count = 0;
+static gfx_layer_t fg_layers[ MAX_GFX_LAYER ];
+static size_t fg_layer_count = 0;
+static block_layer_t block_layers[ MAX_BLOCK_LAYERS ];
+static sprite_layer_t sprite_layers[ MAX_SPRITE_LAYERS ];
 static unsigned int last_bg_texture = 0;
 static struct
 {
@@ -276,47 +287,41 @@ float get_tileset_universal_y( float y )
 
 block_id_t engine_add_block( unsigned int layer, tile_gfx_args_t args )
 {
-	if ( layer >= layer_count )
+	if ( layer >= MAX_BLOCK_LAYERS )
 	{
 		fprintf( stderr, "Invalid layer index for adding tile: %u\n", layer );
 		return 1;
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_BLOCK )
-	{
-		fprintf( stderr, "Invalid layer type for adding tile: %u\n", layers[ layer ].type );
-		return 1;
-	}
-
-	const unsigned int count = layers[ layer ].data.block.count;
+	const unsigned int count = block_layers[ layer ].count;
 	if ( count >= MAX_BLOCKS )
 	{
 		fprintf( stderr, "Maximum number of tiles reached.\n" );
 		return 1;
 	}
 
-	layers[ layer ].data.block.block[ count ].pos.x = args.x;
-	layers[ layer ].data.block.block[ count ].pos.y = args.y;
-	layers[ layer ].data.block.block[ count ].pos.x = get_block_x( args.x );
-	layers[ layer ].data.block.block[ count ].pos.y = get_block_y( args.y );
-	layers[ layer ].data.block.block[ count ].texpos.x = get_tile_srcx( args.srcx );
-	layers[ layer ].data.block.block[ count ].texpos.y = get_tile_srcy( args.srcy );
-	layers[ layer ].data.block.block[ count ].animation = args.animation;
-	layers[ layer ].data.block.block[ count ].animation_speed = args.animation_speed == 0.0f ? 8.0f : args.animation_speed;
-	layers[ layer ].data.block.block[ count ].priority = args.priority;
+	block_layers[ layer ].block[ count ].pos.x = args.x;
+	block_layers[ layer ].block[ count ].pos.y = args.y;
+	block_layers[ layer ].block[ count ].pos.x = get_block_x( args.x );
+	block_layers[ layer ].block[ count ].pos.y = get_block_y( args.y );
+	block_layers[ layer ].block[ count ].texpos.x = get_tile_srcx( args.srcx );
+	block_layers[ layer ].block[ count ].texpos.y = get_tile_srcy( args.srcy );
+	block_layers[ layer ].block[ count ].animation = args.animation;
+	block_layers[ layer ].block[ count ].animation_speed = args.animation_speed == 0.0f ? 8.0f : args.animation_speed;
+	block_layers[ layer ].block[ count ].priority = args.priority;
 	
-	return layers[ layer ].data.block.count++;
+	return block_layers[ layer ].count++;
 }
 
-unsigned int engine_add_layer( unsigned int type )
+unsigned int engine_add_bg_layer( unsigned int type )
 {
-	if ( layer_count >= MAX_GFX_LAYER )
+	if ( bg_layer_count >= MAX_GFX_LAYER )
 	{
 		fprintf( stderr, "Maximum number of layers reached.\n" );
 		return 1;
 	}
 
-	layers[ layer_count ].type = type;
+	bg_layers[ bg_layer_count ].type = type;
 
 	// Init layer.
 	switch ( type )
@@ -324,69 +329,87 @@ unsigned int engine_add_layer( unsigned int type )
 		case GFX_LAYER_TYPE_BG:
 		{
 			// Init texture ID to unique value to prevent interfering with other BGs.
-			layers[ layer_count ].data.bg.texture_id = last_bg_texture++;
+			bg_layers[ bg_layer_count ].data.bg.texture_id = last_bg_texture++;
 		}
 		break;
 	}
 
-	return layer_count++;
+	return bg_layer_count++;
+}
+
+unsigned int engine_add_fg_layer( unsigned int type )
+{
+	if ( fg_layer_count >= MAX_GFX_LAYER )
+	{
+		fprintf( stderr, "Maximum number of layers reached.\n" );
+		return 1;
+	}
+
+	fg_layers[ fg_layer_count ].type = type;
+
+	// Init layer.
+	switch ( type )
+	{
+		case GFX_LAYER_TYPE_BG:
+		{
+			// Init texture ID to unique value to prevent interfering with other BGs.
+			fg_layers[ fg_layer_count ].data.bg.texture_id = last_bg_texture++;
+		}
+		break;
+	}
+
+	return fg_layer_count++;
 }
 
 rect_gfx_id_t engine_add_rect( unsigned int layer, rect_t rect, unsigned int color, float alpha )
 {
-	if ( layer >= layer_count )
+	if ( layer >= fg_layer_count )
 	{
 		fprintf( stderr, "Invalid layer index for adding rect: %u\n", layer );
 		return 1;
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_RECT )
+	if ( fg_layers[ layer ].type != GFX_LAYER_TYPE_RECT )
 	{
-		fprintf( stderr, "Invalid layer type for adding rect: %u\n", layers[ layer ].type );
+		fprintf( stderr, "Invalid layer type for adding rect: %u\n", fg_layers[ layer ].type );
 		return 1;
 	}
 
-	const unsigned int count = layers[ layer ].data.rect.count;
+	const unsigned int count = fg_layers[ layer ].data.rect.count;
 	if ( count >= MAX_RECTS )
 	{
 		fprintf( stderr, "Maximum number of rects reached.\n" );
 		return 1;
 	}
 
-	layers[ layer ].data.rect.data[ count ].abspos = rect;
+	fg_layers[ layer ].data.rect.data[ count ].abspos = rect;
 	rect.w /= WINDOW_WIDTH_PIXELS_F;
 	rect.h /= WINDOW_HEIGHT_PIXELS_F;
 	rect.x = convert_graphic_x( rect.w, rect.x );
 	rect.y = convert_graphic_y( rect.h, rect.y );
-	layers[ layer ].data.rect.rect[ count ].rect = rect;
-	layers[ layer ].data.rect.rect[ count ].color_index = ( float )( color ) / 8.0f;
-	layers[ layer ].data.rect.rect[ count ].alpha = alpha;
-	return layers[ layer ].data.rect.count++;
+	fg_layers[ layer ].data.rect.rect[ count ].rect = rect;
+	fg_layers[ layer ].data.rect.rect[ count ].color_index = ( float )( color ) / 8.0f;
+	fg_layers[ layer ].data.rect.rect[ count ].alpha = alpha;
+	return fg_layers[ layer ].data.rect.count++;
 }
 
 sprite_id_t engine_add_sprite( unsigned int layer, rect_t pos, rect_t texcoords )
 {
-	if ( layer >= layer_count )
+	if ( layer >= MAX_SPRITE_LAYERS )
 	{
 		fprintf( stderr, "Invalid layer index for adding sprite: %u\n", layer );
 		return 1;
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_SPRITE )
-	{
-		fprintf( stderr, "Invalid layer type for adding sprite: %u\n", layers[ layer ].type );
-		return 1;
-	}
-
-	const unsigned int count = layers[ layer ].data.sprite.count;
+	const unsigned int count = sprite_layers[ layer ].count;
 	if ( count >= MAX_SPRITES )
 	{
 		fprintf( stderr, "Maximum number of sprites reached.\n" );
 		return 1;
 	}
 
-	sprite_data_t * sprite_data = &layers[ layer ].data.sprite.data[ count ];
-	sprite_graphic_t * sprite_graphic = &layers[ layer ].data.sprite.sprite[ count ];
+	sprite_data_t * sprite_data = &sprite_layers[ layer ].data[ count ];
+	sprite_graphic_t * sprite_graphic = &sprite_layers[ layer ].sprite[ count ];
 	sprite_data->pos = pos;
 	sprite_data->texcoords = texcoords;
 	pos.w /= WINDOW_WIDTH_PIXELS_F;
@@ -401,9 +424,10 @@ sprite_id_t engine_add_sprite( unsigned int layer, rect_t pos, rect_t texcoords 
 	sprite_graphic->texcoords = texcoords;
 	sprite_graphic->flip = ( pair_t ){ 1.0f, 1.0f };
 
-	return layers[ layer ].data.sprite.count++;
+	return sprite_layers[ layer ].count++;
 }
 
+/*
 tile_id_t engine_add_tile( unsigned int layer, tile_gfx_args_t args )
 {
 	if ( layer >= layer_count )
@@ -436,6 +460,7 @@ tile_id_t engine_add_tile( unsigned int layer, tile_gfx_args_t args )
 	
 	return layers[ layer ].data.tile.count++;
 }
+	*/
 
 void engine_change_bg_layer_texture
 (
@@ -449,56 +474,50 @@ void engine_change_bg_layer_texture
 	float scroll_y
 )
 {
-	if ( layer >= layer_count )
+	if ( layer >= bg_layer_count )
 	{
 		fprintf( stderr, "Invalid layer index for changing background texture: %u\n", layer );
 		return;
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_BG )
+	glActiveTexture( get_bg_texture_from_id( bg_layers[ layer ].data.bg.texture_id ) );
+	if ( bg_layers[ layer ].data.bg.texture == 0 )
 	{
-		fprintf( stderr, "Invalid layer type for changing background texture: %u\n", layers[ layer ].type );
-		return;
+		glGenTextures( 1, &bg_layers[ layer ].data.bg.texture );
 	}
-
-	glActiveTexture( get_bg_texture_from_id( layers[ layer ].data.bg.texture_id ) );
-	if ( layers[ layer ].data.bg.texture == 0 )
-	{
-		glGenTextures( 1, &layers[ layer ].data.bg.texture );
-	}
-	glBindTexture( GL_TEXTURE_2D, layers[ layer ].data.bg.texture );
+	glBindTexture( GL_TEXTURE_2D, bg_layers[ layer ].data.bg.texture );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RED, width, height, 0, GL_RED, GL_UNSIGNED_BYTE, pixels );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
 
 	glUseProgram( bg_layer_program );
 
-	layers[ layer ].data.bg.scroll_x = scroll_x;
-	layers[ layer ].data.bg.scroll_y = scroll_y;
-	layers[ layer ].data.bg.texture_width = ( float )( width );
-	layers[ layer ].data.bg.texture_height = ( float )( height );
+	bg_layers[ layer ].data.bg.scroll_x = scroll_x;
+	bg_layers[ layer ].data.bg.scroll_y = scroll_y;
+	bg_layers[ layer ].data.bg.texture_width = ( float )( width );
+	bg_layers[ layer ].data.bg.texture_height = ( float )( height );
 	const float map_width_pixels = ( float )( map_width * 16 );
 	const float map_height_pixels = ( float )( map_height * 16 );
 	const float xmulti = MAX( map_width_pixels, WINDOW_WIDTH_PIXELS_F );
 	const float ymulti = MAX( map_height_pixels, WINDOW_HEIGHT_PIXELS_F );
 	const float xmulti2 = xmulti / WINDOW_WIDTH_PIXELS_F;
 	const float ymulti2 = ymulti / WINDOW_HEIGHT_PIXELS_F;
-	const float xmulti3 = 1.0f + xmulti2 * layers[ layer ].data.bg.scroll_x;
-	const float ymulti3 = 1.0f + ymulti2 * layers[ layer ].data.bg.scroll_y;
-	layers[ layer ].data.bg.scale_x = xmulti3 * 2.0f;
-	layers[ layer ].data.bg.scale_y = ymulti3 * 2.0f;
-	const float texscalex = WINDOW_WIDTH_PIXELS_F / layers[ layer ].data.bg.texture_width * layers[ layer ].data.bg.scale_x;
-	const float texscaley = WINDOW_HEIGHT_PIXELS_F / layers[ layer ].data.bg.texture_height * layers[ layer ].data.bg.scale_y;
+	const float xmulti3 = 1.0f + xmulti2 * bg_layers[ layer ].data.bg.scroll_x;
+	const float ymulti3 = 1.0f + ymulti2 * bg_layers[ layer ].data.bg.scroll_y;
+	bg_layers[ layer ].data.bg.scale_x = xmulti3 * 2.0f;
+	bg_layers[ layer ].data.bg.scale_y = ymulti3 * 2.0f;
+	const float texscalex = WINDOW_WIDTH_PIXELS_F / bg_layers[ layer ].data.bg.texture_width * bg_layers[ layer ].data.bg.scale_x;
+	const float texscaley = WINDOW_HEIGHT_PIXELS_F / bg_layers[ layer ].data.bg.texture_height * bg_layers[ layer ].data.bg.scale_y;
 	
-	layers[ layer ].data.bg.texmodel[ 0 ] = texscalex;
-	layers[ layer ].data.bg.texmodel[ 1 ] = 0.0f;
-	layers[ layer ].data.bg.texmodel[ 2 ] = 0.0f;
-	layers[ layer ].data.bg.texmodel[ 3 ] = 0.0f;
-	layers[ layer ].data.bg.texmodel[ 4 ] = texscaley;
-	layers[ layer ].data.bg.texmodel[ 5 ] = 0.0f;
-	layers[ layer ].data.bg.texmodel[ 6 ] = 0.0f;
-	layers[ layer ].data.bg.texmodel[ 7 ] = 0.0f;
-	layers[ layer ].data.bg.texmodel[ 8 ] = 1.0f;
+	bg_layers[ layer ].data.bg.texmodel[ 0 ] = texscalex;
+	bg_layers[ layer ].data.bg.texmodel[ 1 ] = 0.0f;
+	bg_layers[ layer ].data.bg.texmodel[ 2 ] = 0.0f;
+	bg_layers[ layer ].data.bg.texmodel[ 3 ] = 0.0f;
+	bg_layers[ layer ].data.bg.texmodel[ 4 ] = texscaley;
+	bg_layers[ layer ].data.bg.texmodel[ 5 ] = 0.0f;
+	bg_layers[ layer ].data.bg.texmodel[ 6 ] = 0.0f;
+	bg_layers[ layer ].data.bg.texmodel[ 7 ] = 0.0f;
+	bg_layers[ layer ].data.bg.texmodel[ 8 ] = 1.0f;
 }
 
 void engine_change_texture( const unsigned char * pixels )
@@ -561,39 +580,6 @@ int engine_init( const char * title )
 	// Make sure vsync is off.
 	SDL_GL_SetSwapInterval( 0 );
 	return 0;
-}
-
-void engine_layer_sort( unsigned int layer )
-{
-	if ( layer >= layer_count )
-	{
-		fprintf( stderr, "Invalid layer index: %u\n", layer );
-		return;
-	}
-
-	switch ( layers[ layer ].type )
-	{
-		case GFX_LAYER_TYPE_RECT:
-			// Sort rect objects in this layer.
-			break;
-		case GFX_LAYER_TYPE_SPRITE:
-			// Sort sprite objects in this layer.
-			break;
-		case GFX_LAYER_TYPE_TILE:
-			// Sort tile objects in this layer.
-			break;
-		case GFX_LAYER_TYPE_BG:
-			// Sort background objects in this layer.
-			break;
-		case GFX_LAYER_TYPE_BLOCK:
-		{
-			qsort( layers[ layer ].data.block.block, layers[ layer ].data.block.count, sizeof( tile_graphic_t ), compare_blocks );
-		}
-		break;
-		default:
-			fprintf( stderr, "Unknown layer type: %u\n", layers[ layer ].type );
-		break;
-	}
 }
 
 void engine_lv_inventory_update( uint_fast32_t pts )
@@ -716,25 +702,53 @@ void engine_render( const struct camera_t * camera )
 	// Render elements to framebuffer.
 	render_bg_color();
 
-	// Render layers.
-	for ( size_t i = 0; i < layer_count; ++i )
+	// Render BG layers.
+	for ( size_t i = 0; i < bg_layer_count; ++i )
 	{
-		switch ( layers[ i ].type )
+		switch ( bg_layers[ i ].type )
 		{
 			case GFX_LAYER_TYPE_RECT:
-				render_rects( layers[ i ].data.rect.rect, layers[ i ].data.rect.count, camera );
+				render_rects( bg_layers[ i ].data.rect.rect, bg_layers[ i ].data.rect.count, camera );
 			break;
 			case GFX_LAYER_TYPE_TILE:
-				render_tiles( layers[ i ].data.tile.tile, layers[ i ].data.tile.count, camera );
+				render_tiles( bg_layers[ i ].data.tile.tile, bg_layers[ i ].data.tile.count, camera );
 			break;
 			case GFX_LAYER_TYPE_BLOCK:
-				render_blocks( layers[ i ].data.block.block, layers[ i ].data.block.count, camera );
+				render_blocks( bg_layers[ i ].data.block.block, bg_layers[ i ].data.block.count, camera );
 			break;
 			case GFX_LAYER_TYPE_SPRITE:
-				render_sprites( layers[ i ].data.sprite.sprite, layers[ i ].data.sprite.count, camera );
+				render_sprites( bg_layers[ i ].data.sprite.sprite, bg_layers[ i ].data.sprite.count, camera );
 			break;
 			case GFX_LAYER_TYPE_BG:
-				render_bg_layer( &layers[ i ].data.bg, camera );
+				render_bg_layer( &bg_layers[ i ].data.bg, camera );
+			break;
+		}
+	}
+
+	render_blocks( block_layers[ 0 ].block, block_layers[ 0 ].count, camera );
+	render_sprites( sprite_layers[ 0 ].sprite, sprite_layers[ 0 ].count, camera );
+	render_blocks( block_layers[ 1 ].block, block_layers[ 1 ].count, camera );
+	render_sprites( sprite_layers[ 1 ].sprite, sprite_layers[ 1 ].count, camera );
+
+	// Render FG layers.
+	for ( size_t i = 0; i < fg_layer_count; ++i )
+	{
+		switch ( fg_layers[ i ].type )
+		{
+			case GFX_LAYER_TYPE_RECT:
+				render_rects( fg_layers[ i ].data.rect.rect, fg_layers[ i ].data.rect.count, camera );
+			break;
+			case GFX_LAYER_TYPE_TILE:
+				render_tiles( fg_layers[ i ].data.tile.tile, fg_layers[ i ].data.tile.count, camera );
+			break;
+			case GFX_LAYER_TYPE_BLOCK:
+				render_blocks( fg_layers[ i ].data.block.block, fg_layers[ i ].data.block.count, camera );
+			break;
+			case GFX_LAYER_TYPE_SPRITE:
+				render_sprites( fg_layers[ i ].data.sprite.sprite, fg_layers[ i ].data.sprite.count, camera );
+			break;
+			case GFX_LAYER_TYPE_BG:
+				render_bg_layer( &fg_layers[ i ].data.bg, camera );
 			break;
 		}
 	}
@@ -745,7 +759,7 @@ void engine_render( const struct camera_t * camera )
 	// Clear the screen.
 	glClear( GL_COLOR_BUFFER_BIT );
 
-	if ( 1 )
+	if ( 0 )
 	{
 		// Render spotlight o’er framebuffer texture to main buffer.
 		render_spotlight();
@@ -868,26 +882,20 @@ void engine_set_bg_color_gradient( unsigned int direction, color_t start, color_
 
 void engine_set_block_y( unsigned int layer, tile_id_t id, float y )
 {
-	if ( layer >= layer_count )
+	if ( layer >= MAX_BLOCK_LAYERS )
 	{
-		fprintf( stderr, "Invalid layer ID: %u\n", layer );
+		fprintf( stderr, "Invalid block layer ID: %u\n", layer );
 		return;
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_BLOCK )
-	{
-		fprintf( stderr, "Layer is not a block layer: %u\n", layer );
-		return;
-	}
-
-	const tile_id_t count = layers[ layer ].data.tile.count;
+	const tile_id_t count = block_layers[ layer ].count;
 	if ( id >= count )
 	{
 		fprintf( stderr, "Invalid tile ID: %lu\n", id );
 		return;
 	}
 
-	layers[ layer ].data.tile.tile[ id ].pos.y = convert_graphic_y( 16.0f, y );
+	block_layers[ layer ].block[ id ].pos.y = convert_graphic_y( 16.0f, y );
 }
 
 void engine_set_blur_zoom( float zoom )
@@ -917,237 +925,202 @@ void engine_set_palettes( unsigned char * colors, size_t count )
 
 void engine_set_rect_h( unsigned int layer, rect_gfx_id_t rect_id, float h )
 {
-	if ( layer >= layer_count )
+	if ( layer >= fg_layer_count )
 	{
 		fprintf( stderr, "Invalid layer index for adding rect: %u\n", layer );
 		exit( 1 );
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_RECT )
+	if ( fg_layers[ layer ].type != GFX_LAYER_TYPE_RECT )
 	{
-		fprintf( stderr, "Invalid layer type for adding rect: %u\n", layers[ layer ].type );
+		fprintf( stderr, "Invalid layer type for adding rect: %u\n", fg_layers[ layer ].type );
 		exit( 1 );
 	}
 
-	const unsigned int count = layers[ layer ].data.rect.count;
+	const unsigned int count = fg_layers[ layer ].data.rect.count;
 	if ( rect_id >= count )
 	{
 		fprintf( stderr, "Invalid rect ID: %lu\n", rect_id );
 		return;
 	}
 
-	layers[ layer ].data.rect.data[ rect_id ].abspos.h = h;
-	layers[ layer ].data.rect.rect[ rect_id ].rect.h = convert_graphic_h( h );
-	layers[ layer ].data.rect.rect[ rect_id ].rect.y = convert_graphic_y
+	fg_layers[ layer ].data.rect.data[ rect_id ].abspos.h = h;
+	fg_layers[ layer ].data.rect.rect[ rect_id ].rect.h = convert_graphic_h( h );
+	fg_layers[ layer ].data.rect.rect[ rect_id ].rect.y = convert_graphic_y
 	(
-		layers[ layer ].data.rect.rect[ rect_id ].rect.h,
-		layers[ layer ].data.rect.data[ rect_id ].abspos.y
+		fg_layers[ layer ].data.rect.rect[ rect_id ].rect.h,
+		fg_layers[ layer ].data.rect.data[ rect_id ].abspos.y
 	);
 }
 
 void engine_set_rect_x( unsigned int layer, rect_gfx_id_t rect_id, float x )
 {
-	if ( layer >= layer_count )
+	if ( layer >= fg_layer_count )
 	{
 		fprintf( stderr, "Invalid layer index for adding rect: %u\n", layer );
 		exit( 1 );
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_RECT )
+	if ( fg_layers[ layer ].type != GFX_LAYER_TYPE_RECT )
 	{
-		fprintf( stderr, "Invalid layer type for adding rect: %u\n", layers[ layer ].type );
+		fprintf( stderr, "Invalid layer type for adding rect: %u\n", fg_layers[ layer ].type );
 		exit( 1 );
 	}
 
-	const unsigned int count = layers[ layer ].data.rect.count;
+	const unsigned int count = fg_layers[ layer ].data.rect.count;
 	if ( rect_id >= count )
 	{
 		fprintf( stderr, "Invalid rect ID: %lu\n", rect_id );
 		return;
 	}
 
-	layers[ layer ].data.rect.data[ rect_id ].abspos.x = x;
-	layers[ layer ].data.rect.rect[ rect_id ].rect.x = convert_graphic_x( layers[ layer ].data.rect.rect[ rect_id ].rect.w, x );
+	fg_layers[ layer ].data.rect.data[ rect_id ].abspos.x = x;
+	fg_layers[ layer ].data.rect.rect[ rect_id ].rect.x = convert_graphic_x( fg_layers[ layer ].data.rect.rect[ rect_id ].rect.w, x );
 }
 
 void engine_set_rect_y( unsigned int layer, rect_gfx_id_t rect_id, float y )
 {
-	if ( layer >= layer_count )
+	if ( layer >= fg_layer_count )
 	{
 		fprintf( stderr, "Invalid layer index for adding rect: %u\n", layer );
 		exit( 1 );
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_RECT )
+	if ( fg_layers[ layer ].type != GFX_LAYER_TYPE_RECT )
 	{
-		fprintf( stderr, "Invalid layer type for adding rect: %u\n", layers[ layer ].type );
+		fprintf( stderr, "Invalid layer type for adding rect: %u\n", fg_layers[ layer ].type );
 		exit( 1 );
 	}
 
-	const unsigned int count = layers[ layer ].data.rect.count;
+	const unsigned int count = fg_layers[ layer ].data.rect.count;
 	if ( rect_id >= count )
 	{
 		fprintf( stderr, "Invalid rect ID: %lu\n", rect_id );
 		return;
 	}
 
-	layers[ layer ].data.rect.data[ rect_id ].abspos.y = y;
-	layers[ layer ].data.rect.rect[ rect_id ].rect.y = convert_graphic_y( layers[ layer ].data.rect.rect[ rect_id ].rect.h, y );
+	fg_layers[ layer ].data.rect.data[ rect_id ].abspos.y = y;
+	fg_layers[ layer ].data.rect.rect[ rect_id ].rect.y = convert_graphic_y( fg_layers[ layer ].data.rect.rect[ rect_id ].rect.h, y );
 }
 
 void engine_set_sprite_flip_x( unsigned int layer, sprite_id_t sprite_id, unsigned int flip_x )
 {
-	if ( layer >= layer_count )
+	if ( layer >= MAX_SPRITE_LAYERS )
 	{
-		fprintf( stderr, "Invalid layer ID: %u\n", layer );
+		fprintf( stderr, "Invalid sprite layer ID: %u\n", layer );
 		return;
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_SPRITE )
-	{
-		fprintf( stderr, "Layer is not a sprite layer: %u\n", layer );
-		return;
-	}
-
-	const unsigned int count = layers[ layer ].data.sprite.count;
+	const unsigned int count = sprite_layers[ layer ].count;
 	if ( sprite_id >= count )
 	{
 		fprintf( stderr, "Invalid sprite ID: %lu\n", sprite_id );
 		return;
 	}
 
-	layers[ layer ].data.sprite.sprite[ sprite_id ].flip.x = flip_x ? -1.0f : 1.0f;
+	sprite_layers[ layer ].sprite[ sprite_id ].flip.x = flip_x ? -1.0f : 1.0f;
 }
 
 void engine_set_sprite_src_h( unsigned int layer, sprite_id_t sprite_id, float h )
 {
-	if ( layer >= layer_count )
+	if ( layer >= MAX_SPRITE_LAYERS )
 	{
-		fprintf( stderr, "Invalid layer ID: %u\n", layer );
+		fprintf( stderr, "Invalid sprite layer ID: %u\n", layer );
 		return;
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_SPRITE )
-	{
-		fprintf( stderr, "Layer is not a sprite layer: %u\n", layer );
-		return;
-	}
-
-	const unsigned int count = layers[ layer ].data.sprite.count;
+	const unsigned int count = sprite_layers[ layer ].count;
 	if ( sprite_id >= count )
 	{
 		fprintf( stderr, "Invalid sprite ID: %lu\n", sprite_id );
 		return;
 	}
 
-	layers[ layer ].data.sprite.data[ sprite_id ].texcoords.h = h;
-	layers[ layer ].data.sprite.sprite[ sprite_id ].texcoords.h = h / 2048.0f;
+	sprite_layers[ layer ].data[ sprite_id ].texcoords.h = h;
+	sprite_layers[ layer ].sprite[ sprite_id ].texcoords.h = h / 2048.0f;
 }
 
 void engine_set_sprite_src_x( unsigned int layer, sprite_id_t sprite_id, float x )
 {
-	if ( layer >= layer_count )
+	if ( layer >= MAX_SPRITE_LAYERS )
 	{
-		fprintf( stderr, "Invalid layer ID: %u\n", layer );
+		fprintf( stderr, "Invalid sprite layer ID: %u\n", layer );
 		return;
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_SPRITE )
-	{
-		fprintf( stderr, "Layer is not a sprite layer: %u\n", layer );
-		return;
-	}
-
-	const unsigned int count = layers[ layer ].data.sprite.count;
+	const unsigned int count = sprite_layers[ layer ].count;
 	if ( sprite_id >= count )
 	{
 		fprintf( stderr, "Invalid sprite ID: %lu\n", sprite_id );
 		return;
 	}
 
-	layers[ layer ].data.sprite.data[ sprite_id ].texcoords.x = x;
-	layers[ layer ].data.sprite.sprite[ sprite_id ].texcoords.x = x / 2048.0f;
+	sprite_layers[ layer ].data[ sprite_id ].texcoords.x = x;
+	sprite_layers[ layer ].sprite[ sprite_id ].texcoords.x = x / 2048.0f;
 }
 
 void engine_set_sprite_h( unsigned int layer, sprite_id_t sprite_id, float h )
 {
-	if ( layer >= layer_count )
+	if ( layer >= MAX_SPRITE_LAYERS )
 	{
-		fprintf( stderr, "Invalid layer ID: %u\n", layer );
+		fprintf( stderr, "Invalid sprite layer ID: %u\n", layer );
 		return;
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_SPRITE )
-	{
-		fprintf( stderr, "Layer is not a sprite layer: %u\n", layer );
-		return;
-	}
-
-	const unsigned int count = layers[ layer ].data.sprite.count;
+	const unsigned int count = sprite_layers[ layer ].count;
 	if ( sprite_id >= count )
 	{
 		fprintf( stderr, "Invalid sprite ID: %lu\n", sprite_id );
 		return;
 	}
 
-	layers[ layer ].data.sprite.data[ sprite_id ].pos.h = h;
-	layers[ layer ].data.sprite.sprite[ sprite_id ].rect.h = convert_graphic_h( h );
-	layers[ layer ].data.sprite.sprite[ sprite_id ].rect.y = convert_graphic_y
+	sprite_layers[ layer ].data[ sprite_id ].pos.h = h;
+	sprite_layers[ layer ].sprite[ sprite_id ].rect.h = convert_graphic_h( h );
+	sprite_layers[ layer ].sprite[ sprite_id ].rect.y = convert_graphic_y
 	(
-		layers[ layer ].data.sprite.sprite[ sprite_id ].rect.h, layers[ layer ].data.sprite.data[ sprite_id ].pos.y
+		sprite_layers[ layer ].sprite[ sprite_id ].rect.h, sprite_layers[ layer ].data[ sprite_id ].pos.y
 	);
 }
 
 void engine_set_sprite_x( unsigned int layer, sprite_id_t sprite_id, float x )
 {
-	if ( layer >= layer_count )
+	if ( layer >= MAX_SPRITE_LAYERS )
 	{
-		fprintf( stderr, "Invalid layer ID: %u\n", layer );
+		fprintf( stderr, "Invalid sprite layer ID: %u\n", layer );
 		return;
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_SPRITE )
-	{
-		fprintf( stderr, "Layer is not a sprite layer: %u\n", layer );
-		return;
-	}
-
-	const unsigned int count = layers[ layer ].data.sprite.count;
+	const unsigned int count = sprite_layers[ layer ].count;
 	if ( sprite_id >= count )
 	{
 		fprintf( stderr, "Invalid sprite ID: %lu\n", sprite_id );
 		return;
 	}
 
-	layers[ layer ].data.sprite.data[ sprite_id ].pos.x = x;
-	layers[ layer ].data.sprite.sprite[ sprite_id ].rect.x = convert_graphic_x( layers[ layer ].data.sprite.sprite[ sprite_id ].rect.w, x );
+	sprite_layers[ layer ].data[ sprite_id ].pos.x = x;
+	sprite_layers[ layer ].sprite[ sprite_id ].rect.x = convert_graphic_x( sprite_layers[ layer ].sprite[ sprite_id ].rect.w, x );
 }
 
 void engine_set_sprite_y( unsigned int layer, sprite_id_t sprite_id, float y )
 {
-	if ( layer >= layer_count )
+	if ( layer >= MAX_SPRITE_LAYERS )
 	{
-		fprintf( stderr, "Invalid layer ID: %u\n", layer );
+		fprintf( stderr, "Invalid sprite layer ID: %u\n", layer );
 		return;
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_SPRITE )
-	{
-		fprintf( stderr, "Layer is not a sprite layer: %u\n", layer );
-		return;
-	}
-
-	const unsigned int count = layers[ layer ].data.sprite.count;
+	const unsigned int count = sprite_layers[ layer ].count;
 	if ( sprite_id >= count )
 	{
 		fprintf( stderr, "Invalid sprite ID: %lu\n", sprite_id );
 		return;
 	}
 
-	layers[ layer ].data.sprite.data[ sprite_id ].pos.y = y;
-	layers[ layer ].data.sprite.sprite[ sprite_id ].rect.y = convert_graphic_y( layers[ layer ].data.sprite.sprite[ sprite_id ].rect.h, y );
+	sprite_layers[ layer ].data[ sprite_id ].pos.y = y;
+	sprite_layers[ layer ].sprite[ sprite_id ].rect.y = convert_graphic_y( sprite_layers[ layer ].sprite[ sprite_id ].rect.h, y );
 }
 
+/*
 void engine_set_tile_y( unsigned int layer, tile_id_t id, float y )
 {
 	if ( layer >= layer_count )
@@ -1172,6 +1145,7 @@ void engine_set_tile_y( unsigned int layer, tile_id_t id, float y )
 	//layers[ layer ].data.tile.tile[ id ].pos.y = y;
 	layers[ layer ].data.tile.tile[ id ].pos.y = convert_graphic_y( 8.0f, y );
 }
+	*/
 
 void engine_sleep( uint16_t ms )
 {

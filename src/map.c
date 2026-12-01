@@ -1428,3 +1428,13 @@ tile_t map_get_tile( const map_t * map, unsigned int x, unsigned int y )
 {
 	return map->tiles[ y * map->width + x ];
 }
+
+void map_make_tile_solid( map_t * map, int x, int y )
+{
+	if ( x < 0 || y < 0 || x >= map->width || y >= map->height )
+	{
+		return;
+	}
+
+	map->tiles[ y * map->width + x ] = create_solid_tile();
+}

@@ -18,6 +18,7 @@
 static void get_bits_from_byte( unsigned char byte, uint8_t * bits );
 static unsigned char * data_get_gfx_data( uint32_t pointer, size_t width, size_t height );
 static float get_float_from_bytes( const unsigned char * data, size_t i );
+static int16_t get_int16_from_bytes( const unsigned char * data, size_t i );
 static uint16_t get_uint16_from_bytes( const unsigned char * data, size_t i );
 static uint32_t get_uint32_from_bytes( const unsigned char * data, size_t i );
 static data_t open_file( const char * filename );
@@ -112,12 +113,62 @@ level_data_t data_get_level_data( unsigned int n )
 #define LAYER_PARSING_OBJECT_TYPE   1
 #define LAYER_PARSING_OBJECT_DATA   2
 
-#define OBJECT_TYPE_UNIVERSAL_GEM_100 0
-
-#define OBJECT_TYPE_CONCRETE_BLOCK 6
+#define OBJECT_TYPE_GENERAL_GEM_100    0
+#define OBJECT_TYPE_GENERAL_GEM_250    1
+#define OBJECT_TYPE_GENERAL_GEM_500    2
+#define OBJECT_TYPE_GENERAL_HEART      3
+#define OBJECT_TYPE_GENERAL_KEYCANE    4
+#define OBJECT_TYPE_GENERAL_TILE_BLOCK 5
+#define OBJECT_TYPE_GENERAL_CONCRETE_BLOCK 6
+#define OBJECT_TYPE_GENERAL_LADDER 7
+#define OBJECT_TYPE_GENERAL_LADDER_TOP 8
+#define OBJECT_TYPE_GENERAL_SWITCH_BLOCK_ON 9
+#define OBJECT_TYPE_GENERAL_SWITCH_BLOCK_OFF 10
+#define OBJECT_TYPE_GENERAL_TREASURE_CHEST 11
+#define OBJECT_TYPE_GENERAL_CRATE 12
+#define OBJECT_TYPE_GENERAL_BARREL 13
+#define OBJECT_TYPE_GENERAL_CLUB_CARD 14
+#define OBJECT_TYPE_GENERAL_SPADE_CARD 15
+#define OBJECT_TYPE_GENERAL_DIAMOND_CARD 16
+#define OBJECT_TYPE_GENERAL_HEART_CARD 17
+#define OBJECT_TYPE_GENERAL_SPIKE_TOP 18
+#define OBJECT_TYPE_GENERAL_SPIKE_BOTTOM 19
+#define OBJECT_TYPE_GENERAL_SPIKE_RIGHT 20
+#define OBJECT_TYPE_GENERAL_SPIKE_LEFT 21
 #define OBJECT_TYPE_URBAN_GROUND   22
-#define OBJECT_TYPE_URBAN_BUILDING 258
+#define OBJECT_TYPE_URBAN_FIRE_HYDRANT 23
+#define OBJECT_TYPE_URBAN_BUILDING 24
+#define OBJECT_TYPE_URBAN_FENCE 25
 #define OBJECT_TYPE_ATTIC_GROUND_HORIZONTAL 26
+#define OBJECT_TYPE_ATTIC_GROUND_VERTICAL 27
+#define OBJECT_TYPE_ATTIC_GROUND_CORNER_TOP_RIGHT 28
+#define OBJECT_TYPE_ATTIC_GROUND_CORNER_TOP_LEFT 29
+#define OBJECT_TYPE_ATTIC_GROUND_CORNER_BOTTOM_LEFT 30
+#define OBJECT_TYPE_ATTIC_GROUND_CORNER_BOTTOM_RIGHT 31
+#define OBJECT_TYPE_ATTIC_GROUND_JOIN_HORIZONTAL_TOP 32
+#define OBJECT_TYPE_ATTIC_GROUND_JOIN_HORIZONTAL_BOTTOM 33
+#define OBJECT_TYPE_ATTIC_GROUND_JOIN_VERTICAL_LEFT 34
+#define OBJECT_TYPE_ATTIC_GROUND_JOIN_VERTICAL_RIGHT 35
+#define OBJECT_TYPE_ATTIC_GROUND_END_LEFT 36
+#define OBJECT_TYPE_ATTIC_GROUND_END_RIGHT 37
+#define OBJECT_TYPE_ATTIC_GROUND_END_TOP 38
+#define OBJECT_TYPE_ATTIC_GROUND_END_BOTTOM 39
+#define OBJECT_TYPE_ATTIC_GROUND_JOIN_CROSS 40
+#define OBJECT_TYPE_ATTIC_WIRE 41
+#define OBJECT_TYPE_ATTIC_PIPE_HORIZONTAL 42
+#define OBJECT_TYPE_ATTIC_PIPE_VERTICAL 43
+#define OBJECT_TYPE_ATTIC_PIPE_CORNER_TOP_LEFT 44
+#define OBJECT_TYPE_ATTIC_PIPE_CORNER_TOP_RIGHT 45
+#define OBJECT_TYPE_ATTIC_PIPE_CORNER_BOTTOM_LEFT 46
+#define OBJECT_TYPE_ATTIC_PIPE_CORNER_BOTTOM_RIGHT 47
+#define OBJECT_TYPE_ATTIC_PIPE_CORNER_RING_HORIZONTAL 48
+#define OBJECT_TYPE_ATTIC_PIPE_CORNER_RING_VERTICAL 49
+#define OBJECT_TYPE_FOREST_GROUND 50
+#define OBJECT_TYPE_TREE_STUMP 51
+#define OBJECT_TYPE_PUMPKIN 52
+#define OBJECT_TYPE_TREE_TRUNK 53
+#define OBJECT_TYPE_TREE_BOUGH_LEFT 54
+#define OBJECT_TYPE_TREE_BOUGH_RIGHT 55
 
 #define OBJECT_TYPE_SPRITE_PLAYER 0
 #define OBJECT_TYPE_SPRITE_APPLE  1
@@ -144,7 +195,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 	unsigned int state = LAYER_PARSING_LAYER_OPTIONS;
 	uint8_t layer_type = 0;
 	uint16_t object_type = 0;
-	unsigned int current_gfx_layer = 0;
+	unsigned int current_bg_layer = 0;
+	unsigned int current_fg_layer = 0;
 	while ( current_layer_index < layer_count )
 	{
 		switch ( state )
@@ -158,14 +210,12 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 					{
 						const uint32_t scrollx = get_uint32_from_bytes( data.data, pointer );
 						pointer += 4;
-						current_gfx_layer = engine_add_layer( GFX_LAYER_TYPE_BLOCK );
 					}
 					break;
 					case LAYER_TYPE_SPRITE:
 					{
 						const uint32_t scrollx = get_uint32_from_bytes( data.data, pointer );
 						pointer += 4;
-						current_gfx_layer = engine_add_layer( GFX_LAYER_TYPE_SPRITE );
 					}
 					break;
 					case LAYER_TYPE_BACKGROUND:
@@ -175,7 +225,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 						pointer += 4;
 						const uint32_t scrolly = get_uint32_from_bytes( data.data, pointer );
 						pointer += 4;
-						current_gfx_layer = engine_add_layer( GFX_LAYER_TYPE_BG );
+						current_bg_layer = engine_add_bg_layer( GFX_LAYER_TYPE_BG );
 
 						gfx_data_t bg_gfx_data = data_get_background_gfx_data( graphics );
 						unsigned char bgpixels[ bg_gfx_data.width * bg_gfx_data.height ];
@@ -187,18 +237,18 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								bgpixels[ y * bg_gfx_data.width + x ] = bg_gfx_data.pixels[ y * bg_gfx_data.width + x ] * 32;
 							}
 						}
-						engine_change_bg_layer_texture( current_gfx_layer, bgpixels, bg_gfx_data.width, bg_gfx_data.height, map.width, map.height, scrollx, 1.0f );
+						engine_change_bg_layer_texture( current_bg_layer, bgpixels, bg_gfx_data.width, bg_gfx_data.height, map.width, map.height, scrollx, 1.0f );
 					}
 					break;
 					case LAYER_TYPE_RAIN:
 					{
-						current_gfx_layer = engine_add_layer( GFX_LAYER_TYPE_RECT );
+						current_fg_layer = engine_add_fg_layer( GFX_LAYER_TYPE_RECT );
 						if ( map.layer_count >= MAX_LAYERS )
 						{
 							printf( "Maximum layer count reached.\n" );
 							exit( 1 );
 						}
-						map.layers[ map.layer_count++ ] = layer_add_rain( current_gfx_layer );
+						map.layers[ map.layer_count++ ] = layer_add_rain( current_fg_layer );
 					}
 					break;
 					default:
@@ -219,7 +269,6 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 				// If objectType is terminator, move to next layer.
 				if ( object_type == 0xFFFF )
 				{
-					engine_layer_sort( current_gfx_layer );
 					++current_layer_index;
 					state = LAYER_PARSING_LAYER_OPTIONS;
 				}
@@ -237,17 +286,15 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 					{
 						switch ( object_type )
 						{
-							case ( OBJECT_TYPE_UNIVERSAL_GEM_100 ):
+							case ( OBJECT_TYPE_GENERAL_GEM_100 ):
 							{
-								const uint16_t id = get_uint16_from_bytes( data.data, pointer );
-								pointer += 2;
 								const uint16_t x = get_uint16_from_bytes( data.data, pointer );
 								pointer += 2;
 								const uint16_t y = get_uint16_from_bytes( data.data, pointer );
 								pointer += 2;
 								const uint8_t width = data.data[ pointer++ ];
 								const uint8_t height = data.data[ pointer++ ];
-								printf( "Universal Gem 100 - ID: %u, X: %u, Y: %u, Width: %u, Height: %u\n", id, x, y, width, height );
+								printf( "Universal Gem 100 - X: %u, Y: %u, Width: %u, Height: %u\n", x, y, width, height );
 
 								for ( uint8_t yi = y; yi < height + y; ++yi )
 								{
@@ -255,10 +302,10 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 									{
 										map.tiles[ ( yi * map.width ) + xi ] = create_100_gem_tile();
 										tile_t * tileref = &map.tiles[ ( yi * map.width ) + xi ];
-										( ( money_data_t * )( tileref->data ) )->gfx_layer = current_gfx_layer;
+										( ( money_data_t * )( tileref->data ) )->gfx_layer = 0;
 										( ( money_data_t * )( tileref->data ) )->gfx = engine_add_block
 										(
-											current_gfx_layer,
+											0,
 											( tile_gfx_args_t ) {
 												.x = 16.0f * ( float )( xi ),
 												.y = 16.0f * ( float )( yi ),
@@ -272,7 +319,65 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								}
 							}
 							break;
-							case OBJECT_TYPE_CONCRETE_BLOCK:
+							case OBJECT_TYPE_GENERAL_GEM_250:
+							{
+								const uint16_t x = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint8_t width = data.data[ pointer++ ];
+								const uint8_t height = data.data[ pointer++ ];
+								printf( "Gem 250 - X: %u, Y: %u, Width: %u, Height: %u\n", x, y, width, height );
+							}
+							break;
+							case OBJECT_TYPE_GENERAL_GEM_500:
+							{
+								const uint16_t x = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint8_t width = data.data[ pointer++ ];
+								const uint8_t height = data.data[ pointer++ ];
+								printf( "Gem 500 - X: %u, Y: %u, Width: %u, Height: %u\n", x, y, width, height );
+							}
+							break;
+							case OBJECT_TYPE_GENERAL_CLUB_CARD:
+							{
+								const uint16_t x = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Club Card - X: %u, Y: %u\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_GENERAL_SPADE_CARD:
+							{
+								const uint16_t x = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Spade Card - X: %u, Y: %u\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_GENERAL_DIAMOND_CARD:
+							{
+								const uint16_t x = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Diamond Card - X: %u, Y: %u\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_GENERAL_HEART_CARD:
+							{
+								const uint16_t x = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_uint16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Heart Card - X: %u, Y: %u\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_GENERAL_CONCRETE_BLOCK:
 							{
 								const uint16_t id = get_uint16_from_bytes( data.data, pointer );
 								pointer += 2;
@@ -294,7 +399,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 
 								engine_add_block
 								(
-									current_gfx_layer,
+									0,
 									( tile_gfx_args_t ) {
 										.x = 16.0f * ( float )( x ),
 										.y = 16.0f * ( float )( y ),
@@ -304,7 +409,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								);
 								engine_add_block
 								(
-									current_gfx_layer,
+									0,
 									( tile_gfx_args_t ) {
 										.x = 16.0f * ( float )( x + width - 1 ),
 										.y = 16.0f * ( float )( y ),
@@ -314,7 +419,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								);
 								engine_add_block
 								(
-									current_gfx_layer,
+									0,
 									( tile_gfx_args_t ) {
 										.x = 16.0f * ( float )( x ),
 										.y = 16.0f * ( float )( y + height - 1 ),
@@ -324,7 +429,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								);
 								engine_add_block
 								(
-									current_gfx_layer,
+									0,
 									( tile_gfx_args_t ) {
 										.x = 16.0f * ( float )( x + width - 1 ),
 										.y = 16.0f * ( float )( y + height - 1 ),
@@ -337,7 +442,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								{
 									engine_add_block
 									(
-										current_gfx_layer,
+										0,
 										( tile_gfx_args_t ) {
 											.x = 16.0f * ( float )( xi ),
 											.y = 16.0f * ( float )( y ),
@@ -347,7 +452,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 									);
 									engine_add_block
 									(
-										current_gfx_layer,
+										0,
 										( tile_gfx_args_t ) {
 											.x = 16.0f * ( float )( xi ),
 											.y = 16.0f * ( float )( y + height - 1 ),
@@ -381,7 +486,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 										{
 											engine_add_block
 											(
-												current_gfx_layer,
+												0,
 												( tile_gfx_args_t ) {
 													.x = 16.0f * ( float )( xi ),
 													.y = 16.0f * ( float )( yi ),
@@ -394,7 +499,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 										{
 											engine_add_block
 											(
-												current_gfx_layer,
+												0,
 												( tile_gfx_args_t ) {
 													.x = 16.0f * ( float )( xi ),
 													.y = 16.0f * ( float )( yi ),
@@ -452,7 +557,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 											continue;
 										}
 
-
+/*
 										if ( ypx == ystart )
 										{
 											if ( xpx == xstart )
@@ -579,9 +684,11 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 												);
 											}
 										}
+										*/
 									}
 								}
 
+								/*
 								engine_add_tile
 								(
 									current_gfx_layer,
@@ -662,80 +769,1125 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 										.srcy = get_tileset_block_y( 0.0f )
 									}
 								);
+								*/
 							}
 							break;
 							case OBJECT_TYPE_ATTIC_GROUND_HORIZONTAL:
 							{
-								const uint16_t id = get_uint16_from_bytes( data.data, pointer );
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
 								pointer += 2;
-								const uint16_t x = get_uint16_from_bytes( data.data, pointer );
-								pointer += 2;
-								const uint16_t y = get_uint16_from_bytes( data.data, pointer );
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
 								pointer += 2;
 								const uint8_t w = data.data[ pointer++ ];
-								printf( "Attic ground horizontal with id %u at x: %u, y: %u, w: %u\n", id, x, y, w );
+								printf( "Attic ground horizontal at x: %d, y: %d, w: %u\n", x, y, w );
 
-								for ( size_t xi = x; xi < x + w; ++xi )
+								for ( int16_t xi = x; xi < x + w; ++xi )
 								{
-									map.tiles[ ( ( y + 1 ) * map.width ) + xi ] = create_solid_tile();
-									map.tiles[ ( ( y + 2 ) * map.width ) + xi ] = create_solid_tile();
+									if ( xi < 0 )
+									{
+										continue;
+									}
+
+									map_make_tile_solid( &map, xi, y + 1 );
+									map_make_tile_solid( &map, xi, y + 2 );
+
+									if ( y > 0 )
+									{
+										engine_add_block
+										(
+											0,
+											( tile_gfx_args_t ) {
+												.x = 16.0f * ( float )( xi ),
+												.y = 16.0f * ( float )( y ),
+												.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
+												.srcy = get_tileset_block_y( 4.0f ),
+												.priority = 0.5f
+											}
+										);
+									}
+									if ( y > -1 )
+									{
+										engine_add_block
+										(
+											0,
+											( tile_gfx_args_t ) {
+												.x = 16.0f * ( float )( xi ),
+												.y = 16.0f * ( float )( y + 1 ),
+												.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
+												.srcy = get_tileset_block_y( 5.0f ),
+												.priority = 0.5f
+											}
+										);
+										engine_add_block
+										(
+											1,
+											( tile_gfx_args_t ) {
+												.x = 16.0f * ( float )( xi ),
+												.y = 16.0f * ( float )( y + 1 ),
+												.srcx = get_tileset_block_x( xi % 2 == 0 ? 5.0f : 6.0f ),
+												.srcy = get_tileset_block_y( 8.0f ),
+												.priority = 0.25f
+											}
+										);
+									}
+									if ( y > -2 )
+									{
+										engine_add_block
+										(
+											1,
+											( tile_gfx_args_t ) {
+												.x = 16.0f * ( float )( xi ),
+												.y = 16.0f * ( float )( y + 2 ),
+												.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
+												.srcy = get_tileset_block_y( 6.0f ),
+												.priority = 0.25f
+											}
+										);
+									}
+									if ( y > -3 )
+									{
+										engine_add_block
+										(
+											1,
+											( tile_gfx_args_t ) {
+												.x = 16.0f * ( float )( xi ),
+												.y = 16.0f * ( float )( y + 3 ),
+												.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
+												.srcy = get_tileset_block_y( 7.0f ),
+												.priority = 0.25f
+											}
+										);
+									}
+								}
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_VERTICAL:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint8_t height = data.data[ pointer++ ];
+								printf( "Attic ground vertical at x: %d, y: %d, height: %u\n", x, y, height );
+
+								for ( int16_t yi = y; yi < y + height; ++yi )
+								{
+									if ( yi < 0 )
+									{
+										continue;
+									}
+
+									if ( x > -2 && x + 1 < map.width )
+									{
+										map.tiles[ ( yi * map.width ) + x + 1 ] = create_solid_tile();
+									}
+									if ( x > -3 && x + 2 < map.width )
+									{
+										map.tiles[ ( yi * map.width ) + x + 2 ] = create_solid_tile();
+									}
 
 									engine_add_block
 									(
-										current_gfx_layer,
+										0,
 										( tile_gfx_args_t ) {
-											.x = 16.0f * ( float )( xi ),
-											.y = 16.0f * ( float )( y ),
-											.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
-											.srcy = get_tileset_block_y( 4.0f ),
-											.priority = 0.5f
+											.x = 16.0f * ( float )( x ),
+											.y = 16.0f * ( float )( yi ),
+											.srcx = get_tileset_block_x( 0.0f ),
+											.srcy = get_tileset_block_y( yi % 2 == 0 ? 6.0f : 7.0f )
 										}
 									);
 									engine_add_block
 									(
-										current_gfx_layer,
+										0,
 										( tile_gfx_args_t ) {
-											.x = 16.0f * ( float )( xi ),
-											.y = 16.0f * ( float )( y + 1 ),
-											.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
-											.srcy = get_tileset_block_y( 5.0f ),
-											.priority = 0.5f
+											.x = 16.0f * ( float )( x + 1 ),
+											.y = 16.0f * ( float )( yi ),
+											.srcx = get_tileset_block_x( 1.0f ),
+											.srcy = get_tileset_block_y( yi % 2 == 0 ? 6.0f : 7.0f )
 										}
 									);
 									engine_add_block
 									(
-										current_gfx_layer,
+										1,
 										( tile_gfx_args_t ) {
-											.x = 16.0f * ( float )( xi ),
-											.y = 16.0f * ( float )( y + 1 ),
-											.srcx = get_tileset_block_x( xi % 2 == 0 ? 5.0f : 6.0f ),
-											.srcy = get_tileset_block_y( 8.0f ),
-											.priority = 0.25f
+											.x = 16.0f * ( float )( x + 2 ),
+											.y = 16.0f * ( float )( yi ),
+											.srcx = get_tileset_block_x( yi % 2 == 0 ? 4.0f : 3.0f ),
+											.srcy = get_tileset_block_y( 6.0f )
 										}
 									);
 									engine_add_block
 									(
-										current_gfx_layer,
+										1,
 										( tile_gfx_args_t ) {
-											.x = 16.0f * ( float )( xi ),
-											.y = 16.0f * ( float )( y + 2 ),
-											.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
-											.srcy = get_tileset_block_y( 6.0f ),
-											.priority = 0.25f
-										}
-									);
-									engine_add_block
-									(
-										current_gfx_layer,
-										( tile_gfx_args_t ) {
-											.x = 16.0f * ( float )( xi ),
-											.y = 16.0f * ( float )( y + 3 ),
-											.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
-											.srcy = get_tileset_block_y( 7.0f ),
-											.priority = 0.25f
+											.x = 16.0f * ( float )( x + 3 ),
+											.y = 16.0f * ( float )( yi ),
+											.srcx = get_tileset_block_x( 2.0f ),
+											.srcy = get_tileset_block_y( yi % 2 == 0 ? 14.0f : 13.0f )
 										}
 									);
 								}
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_CORNER_TOP_RIGHT:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic ground corner top right at x: %d, y: %d\n", x, y );
+
+								for ( int16_t yi = y + 1; yi < y + 4; ++yi )
+								{
+									for ( int16_t xi = x + 1; xi < x + 3; ++xi )
+									{
+										map_make_tile_solid( &map, xi, yi );
+									}
+								}
+
+								for ( int16_t yi = y + 1; yi < y + 3; ++yi )
+								{
+									map_make_tile_solid( &map, x, yi );
+								}
+
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y + 3 ),
+										.srcx = get_tileset_block_x( 0.0f ),
+										.srcy = get_tileset_block_y( 6.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 1 ),
+										.y = 16.0f * ( float )( y + 3 ),
+										.srcx = get_tileset_block_x( 1.0f ),
+										.srcy = get_tileset_block_y( 6.0f )
+									}
+								);
+
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 3.0f ),
+										.srcy = get_tileset_block_y( 4.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y + 1 ),
+										.srcx = get_tileset_block_x( 3.0f ),
+										.srcy = get_tileset_block_y( 5.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y + 2 ),
+										.srcx = get_tileset_block_x( 3.0f ),
+										.srcy = get_tileset_block_y( 6.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y + 3 ),
+										.srcx = get_tileset_block_x( 3.0f ),
+										.srcy = get_tileset_block_y( 7.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 1 ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 4.0f ),
+										.srcy = get_tileset_block_y( 4.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 1 ),
+										.y = 16.0f * ( float )( y + 1 ),
+										.srcx = get_tileset_block_x( 4.0f ),
+										.srcy = get_tileset_block_y( 5.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 1 ),
+										.y = 16.0f * ( float )( y + 2 ),
+										.srcx = get_tileset_block_x( 4.0f ),
+										.srcy = get_tileset_block_y( 6.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 1 ),
+										.y = 16.0f * ( float )( y + 3 ),
+										.srcx = get_tileset_block_x( 1.0f ),
+										.srcy = get_tileset_block_y( 10.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 2 ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 3.0f ),
+										.srcy = get_tileset_block_y( 8.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 2 ),
+										.y = 16.0f * ( float )( y + 1 ),
+										.srcx = get_tileset_block_x( 3.0f ),
+										.srcy = get_tileset_block_y( 9.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 3 ),
+										.y = 16.0f * ( float )( y + 1 ),
+										.srcx = get_tileset_block_x( 4.0f ),
+										.srcy = get_tileset_block_y( 9.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 2 ),
+										.y = 16.0f * ( float )( y + 2 ),
+										.srcx = get_tileset_block_x( 3.0f ),
+										.srcy = get_tileset_block_y( 6.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 2 ),
+										.y = 16.0f * ( float )( y + 3 ),
+										.srcx = get_tileset_block_x( 4.0f ),
+										.srcy = get_tileset_block_y( 6.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 3 ),
+										.y = 16.0f * ( float )( y + 2 ),
+										.srcx = get_tileset_block_x( 2.0f ),
+										.srcy = get_tileset_block_y( 13.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 3 ),
+										.y = 16.0f * ( float )( y + 3 ),
+										.srcx = get_tileset_block_x( 2.0f ),
+										.srcy = get_tileset_block_y( 14.0f )
+									}
+								);
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_CORNER_TOP_LEFT:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic ground corner top left at x: %d, y: %d\n", x, y );
+
+								for ( int16_t yi = y + 1; yi < y + 4; ++yi )
+								{
+									for ( int16_t xi = x + 1; xi < x + 3; ++xi )
+									{
+										map_make_tile_solid( &map, xi, yi );
+									}
+								}
+
+								for ( int16_t yi = y + 1; yi < y + 3; ++yi )
+								{
+									map_make_tile_solid( &map, x + 3, yi );
+								}
+
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 0.0f ),
+										.srcy = get_tileset_block_y( 4.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 1 ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 1.0f ),
+										.srcy = get_tileset_block_y( 4.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 2 ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 3.0f ),
+										.srcy = get_tileset_block_y( 4.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 3 ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 4.0f ),
+										.srcy = get_tileset_block_y( 4.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y + 1 ),
+										.srcx = get_tileset_block_x( 0.0f ),
+										.srcy = get_tileset_block_y( 5.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 1 ),
+										.y = 16.0f * ( float )( y + 1 ),
+										.srcx = get_tileset_block_x( 1.0f ),
+										.srcy = get_tileset_block_y( 5.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 2 ),
+										.y = 16.0f * ( float )( y + 1 ),
+										.srcx = get_tileset_block_x( 3.0f ),
+										.srcy = get_tileset_block_y( 5.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 3 ),
+										.y = 16.0f * ( float )( y + 1 ),
+										.srcx = get_tileset_block_x( 4.0f ),
+										.srcy = get_tileset_block_y( 5.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y + 2 ),
+										.srcx = get_tileset_block_x( 0.0f ),
+										.srcy = get_tileset_block_y( 6.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 1 ),
+										.y = 16.0f * ( float )( y + 2 ),
+										.srcx = get_tileset_block_x( 1.0f ),
+										.srcy = get_tileset_block_y( 6.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 2 ),
+										.y = 16.0f * ( float )( y + 2 ),
+										.srcx = get_tileset_block_x( 4.0f ),
+										.srcy = get_tileset_block_y( 6.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 3 ),
+										.y = 16.0f * ( float )( y + 2 ),
+										.srcx = get_tileset_block_x( 3.0f ),
+										.srcy = get_tileset_block_y( 6.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y + 3 ),
+										.srcx = get_tileset_block_x( 0.0f ),
+										.srcy = get_tileset_block_y( 7.0f )
+									}
+								);
+								engine_add_block
+								(
+									0,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 1 ),
+										.y = 16.0f * ( float )( y + 3 ),
+										.srcx = get_tileset_block_x( 1.0f ),
+										.srcy = get_tileset_block_y( 7.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 2 ),
+										.y = 16.0f * ( float )( y + 3 ),
+										.srcx = get_tileset_block_x( 4.0f ),
+										.srcy = get_tileset_block_y( 6.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 3 ),
+										.y = 16.0f * ( float )( y + 3 ),
+										.srcx = get_tileset_block_x( 2.0f ),
+										.srcy = get_tileset_block_y( 7.0f )
+									}
+								);
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_CORNER_BOTTOM_LEFT:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic ground corner bottom left at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_CORNER_BOTTOM_RIGHT:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic ground corner bottom right at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_JOIN_HORIZONTAL_TOP:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic ground join horizontal top at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_JOIN_HORIZONTAL_BOTTOM:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic ground join horizontal bottom at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_JOIN_VERTICAL_LEFT:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic ground join vertical left at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_JOIN_VERTICAL_RIGHT:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic ground join vertical right at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_END_LEFT:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic ground end left at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_END_RIGHT:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic ground end right at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_END_TOP:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic ground end top at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_END_BOTTOM:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic ground end bottom at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_GROUND_JOIN_CROSS:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic ground join cross at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_WIRE:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint8_t height = data.data[ pointer++ ];
+								printf( "Attic wire at x: %d, y: %d, height: %u\n", x, y, height );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_PIPE_HORIZONTAL:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint8_t width = data.data[ pointer++ ];
+								printf( "Attic pipe horizontal at x: %d, y: %d, width: %u\n", x, y, width );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_PIPE_VERTICAL:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint8_t height = data.data[ pointer++ ];
+								printf( "Attic pipe vertical at x: %d, y: %d, height: %u\n", x, y, height );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_PIPE_CORNER_TOP_LEFT:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic pipe corner top left at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_PIPE_CORNER_TOP_RIGHT:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic pipe corner top right at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_PIPE_CORNER_BOTTOM_LEFT:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic pipe corner bottom left at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_PIPE_CORNER_BOTTOM_RIGHT:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic pipe corner bottom right at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_PIPE_CORNER_RING_HORIZONTAL:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic pipe corner ring horizontal at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_ATTIC_PIPE_CORNER_RING_VERTICAL:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Attic pipe corner ring vertical at x: %d, y: %d\n", x, y );
+							}
+							break;
+							case OBJECT_TYPE_FOREST_GROUND:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint8_t w = data.data[ pointer++ ];
+								const uint8_t h = data.data[ pointer++ ];
+								printf( "Forest ground at x: %d, y: %d, w: %u, h: %u\n", x, y, w, h );
+
+								for ( int16_t yi = y + 1; yi < y + h; ++yi )
+								{
+									for ( int16_t xi = x; xi < x + w; ++xi )
+									{
+										map_make_tile_solid( &map, xi, yi );
+									}
+								}
+
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 16.0f ),
+										.srcy = get_tileset_block_y( 4.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y + 1 ),
+										.srcx = get_tileset_block_x( 16.0f ),
+										.srcy = get_tileset_block_y( 5.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + w - 1 ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 18.0f ),
+										.srcy = get_tileset_block_y( 4.0f )
+									}
+								);
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + w - 1 ),
+										.y = 16.0f * ( float )( y + 1 ),
+										.srcx = get_tileset_block_x( 18.0f ),
+										.srcy = get_tileset_block_y( 5.0f )
+									}
+								);
+
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y + h - 1 ),
+										.srcx = get_tileset_block_x( 16.0f ),
+										.srcy = get_tileset_block_y( 7.0f )
+									}
+								);
+
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + w - 1 ),
+										.y = 16.0f * ( float )( y + h - 1 ),
+										.srcx = get_tileset_block_x( 18.0f ),
+										.srcy = get_tileset_block_y( 7.0f )
+									}
+								);
+
+								for ( int16_t xi = x + 1; xi < x + w - 1; ++xi )
+								{
+									engine_add_block
+									(
+										1,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( xi ),
+											.y = 16.0f * ( float )( y ),
+											.srcx = get_tileset_block_x( 17.0f ),
+											.srcy = get_tileset_block_y( 4.0f )
+										}
+									);
+									engine_add_block
+									(
+										1,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( xi ),
+											.y = 16.0f * ( float )( y + 1 ),
+											.srcx = get_tileset_block_x( 17.0f ),
+											.srcy = get_tileset_block_y( 5.0f )
+										}
+									);
+									engine_add_block
+									(
+										1,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( xi ),
+											.y = 16.0f * ( float )( y + h - 1 ),
+											.srcx = get_tileset_block_x( 17.0f ),
+											.srcy = get_tileset_block_y( 7.0f )
+										}
+									);
+								}
+
+								for ( int16_t yi = y + 2; yi < y + h - 1; ++yi )
+								{
+									engine_add_block
+									(
+										1,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( x ),
+											.y = 16.0f * ( float )( yi ),
+											.srcx = get_tileset_block_x( 16.0f ),
+											.srcy = get_tileset_block_y( 6.0f )
+										}
+									);
+									engine_add_block
+									(
+										1,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( x + w - 1 ),
+											.y = 16.0f * ( float )( yi ),
+											.srcx = get_tileset_block_x( 18.0f ),
+											.srcy = get_tileset_block_y( 6.0f )
+										}
+									);
+
+									for ( int16_t xi = x + 1; xi < x + w - 1; ++xi )
+									{
+										engine_add_block
+										(
+											1,
+											( tile_gfx_args_t ) {
+												.x = 16.0f * ( float )( xi ),
+												.y = 16.0f * ( float )( yi ),
+												.srcx = get_tileset_block_x( 17.0f ),
+												.srcy = get_tileset_block_y( 6.0f )
+											}
+										);
+									}
+								}
+							}
+							break;
+							case OBJECT_TYPE_TREE_STUMP:
+							{
+								const int16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const int16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint8_t w = data.data[ pointer++ ];
+								const uint8_t h = data.data[ pointer++ ];
+								printf( "Tree stump at x: %d, y: %d, w: %u, h: %u\n", x, y, w, h );
+
+								for ( int16_t yi = y; yi < y + h; ++yi )
+								{
+									for ( int16_t xi = x; xi < x + w; ++xi )
+									{
+										map_make_tile_solid( &map, xi, yi );
+									}
+								}
+
+								if ( h == 1 )
+								{
+									engine_add_block
+									(
+										1,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( x ),
+											.y = 16.0f * ( float )( y ),
+											.srcx = get_tileset_block_x( 16.0f ),
+											.srcy = get_tileset_block_y( 8.0f )
+										}
+									);
+									for ( int16_t xi = x + 1; xi < x + w - 1; ++xi )
+									{
+										engine_add_block
+										(
+											1,
+											( tile_gfx_args_t ) {
+												.x = 16.0f * ( float )( xi ),
+												.y = 16.0f * ( float )( y ),
+												.srcx = get_tileset_block_x( 17.0f ),
+												.srcy = get_tileset_block_y( 8.0f )
+											}
+										);
+									}
+									engine_add_block
+									(
+										1,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( x + w - 1 ),
+											.y = 16.0f * ( float )( y ),
+											.srcx = get_tileset_block_x( 18.0f ),
+											.srcy = get_tileset_block_y( 8.0f )
+										}
+									);
+								}
+								else
+								{
+									engine_add_block
+									(
+										1,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( x ),
+											.y = 16.0f * ( float )( y ),
+											.srcx = get_tileset_block_x( 16.0f ),
+											.srcy = get_tileset_block_y( 11.0f )
+										}
+									);
+									engine_add_block
+									(
+										1,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( x + w - 1 ),
+											.y = 16.0f * ( float )( y ),
+											.srcx = get_tileset_block_x( 18.0f ),
+											.srcy = get_tileset_block_y( 11.0f )
+										}
+									);
+									engine_add_block
+									(
+										1,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( x ),
+											.y = 16.0f * ( float )( y + h - 1 ),
+											.srcx = get_tileset_block_x( 16.0f ),
+											.srcy = get_tileset_block_y( 13.0f )
+										}
+									);
+									engine_add_block
+									(
+										1,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( x + w - 1 ),
+											.y = 16.0f * ( float )( y + h - 1 ),
+											.srcx = get_tileset_block_x( 18.0f ),
+											.srcy = get_tileset_block_y( 13.0f )
+										}
+									);
+
+									for ( int16_t xi = x + 1; xi < x + w - 1; xi++ )
+									{
+										engine_add_block
+										(
+											1,
+											( tile_gfx_args_t ) {
+												.x = 16.0f * ( float )( xi ),
+												.y = 16.0f * ( float )( y ),
+												.srcx = get_tileset_block_x( 17.0f ),
+												.srcy = get_tileset_block_y( 11.0f )
+											}
+										);
+										engine_add_block
+										(
+											1,
+											( tile_gfx_args_t ) {
+												.x = 16.0f * ( float )( xi ),
+												.y = 16.0f * ( float )( y + h - 1 ),
+												.srcx = get_tileset_block_x( 17.0f ),
+												.srcy = get_tileset_block_y( 13.0f )
+											}
+										);
+									}
+
+									for ( int16_t yi = y + 1; yi < y + h - 1; yi++ )
+									{
+										engine_add_block
+										(
+											1,
+											( tile_gfx_args_t ) {
+												.x = 16.0f * ( float )( x ),
+												.y = 16.0f * ( float )( yi ),
+												.srcx = get_tileset_block_x( 16.0f ),
+												.srcy = get_tileset_block_y( 12.0f )
+											}
+										);
+										engine_add_block
+										(
+											1,
+											( tile_gfx_args_t ) {
+												.x = 16.0f * ( float )( x + w - 1 ),
+												.y = 16.0f * ( float )( yi ),
+												.srcx = get_tileset_block_x( 18.0f ),
+												.srcy = get_tileset_block_y( 12.0f )
+											}
+										);
+
+										for ( int16_t xi = x + 1; xi < x + w - 1; xi++ )
+										{
+											engine_add_block
+											(
+												1,
+												( tile_gfx_args_t ) {
+													.x = 16.0f * ( float )( xi ),
+													.y = 16.0f * ( float )( yi ),
+													.srcx = get_tileset_block_x( 17.0f ),
+													.srcy = get_tileset_block_y( 12.0f )
+												}
+											);
+										}
+									}
+								}
+							}
+							break;
+							case OBJECT_TYPE_PUMPKIN:
+							{
+								const uint16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Pumpkin at x: %d, y: %d\n", x, y );
+
+								map_make_tile_solid( &map, x, y );
+
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 23.0f ),
+										.srcy = get_tileset_block_y( 4.0f )
+									}
+								);
+							}
+							break;
+							case OBJECT_TYPE_TREE_TRUNK:
+							{
+								const uint16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint8_t h = data.data[ pointer++ ];
+								printf( "Tree trunk at x: %d, y: %d, h: %u\n", x, y, h );
+
+								for ( int16_t yi = y; yi < y + h; yi++ )
+								{
+									engine_add_block
+									(
+										1,
+										( tile_gfx_args_t ) {
+											.x = 16.0f * ( float )( x ),
+											.y = 16.0f * ( float )( yi ),
+											.srcx = get_tileset_block_x( 22.0f ),
+											.srcy = get_tileset_block_y( 5.0f )
+										}
+									);
+								}
+							}
+							break;
+							case OBJECT_TYPE_TREE_BOUGH_LEFT:
+							{
+								const uint16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Tree bough left at x: %d, y: %d\n", x, y );
+
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 22.0f ),
+										.srcy = get_tileset_block_y( 6.0f )
+									}
+								);
+
+								engine_add_block
+								(
+									1,
+									( tile_gfx_args_t ) {
+										.x = 16.0f * ( float )( x + 1 ),
+										.y = 16.0f * ( float )( y ),
+										.srcx = get_tileset_block_x( 23.0f ),
+										.srcy = get_tileset_block_y( 6.0f )
+									}
+								);
+							}
+							break;
+							case OBJECT_TYPE_TREE_BOUGH_RIGHT:
+							{
+								const uint16_t x = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								const uint16_t y = get_int16_from_bytes( data.data, pointer );
+								pointer += 2;
+								printf( "Tree bough right at x: %d, y: %d\n", x, y );
 							}
 							break;
 							default:
@@ -760,7 +1912,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								const uint16_t y = get_uint16_from_bytes( data.data, pointer );
 								pointer += 2;
 								printf( "Player sprite with id %u at x: %u, y: %u\n", id, x, y );
-								sprite_system_add_sprite( sprite_system, SPRITE_TYPE_PLAYER, current_gfx_layer, x, y );
+								sprite_system_add_sprite( sprite_system, SPRITE_TYPE_PLAYER, 0, x, y );
 							}
 							break;
 							case OBJECT_TYPE_SPRITE_APPLE:
@@ -773,7 +1925,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								pointer += 2;
 								const uint8_t dir = data.data[ pointer++ ];
 								printf( "Apple sprite with id %u at x: %u, y: %u, dir: %u\n", id, x, y, dir );
-								sprite_system_add_sprite( sprite_system, SPRITE_TYPE_APPLE, current_gfx_layer, x, y );
+								sprite_system_add_sprite( sprite_system, SPRITE_TYPE_APPLE, 0, x, y );
 							}
 							break;
 							default:
@@ -933,6 +2085,11 @@ static float get_float_from_bytes( const unsigned char * data, size_t i )
 	const uint32_t as_uint = get_uint32_from_bytes( data, i );
 	memcpy( &value, &as_uint, sizeof( float ) );
 	return value;
+}
+
+static int16_t get_int16_from_bytes( const unsigned char * data, size_t i )
+{
+	return ( int16_t )( data[ i + 1 ] | ( data[ i ] << 8 ) );
 }
 
 static uint16_t get_uint16_from_bytes( const unsigned char * data, size_t i )

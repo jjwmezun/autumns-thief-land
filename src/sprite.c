@@ -49,7 +49,7 @@ sprite_t sprite_create( float x, float y, sprite_type_t type, unsigned int gfx_l
 		.collided_bottom_slope = 0,
 		.collided_bottom_slope_steepness = TILE_FLAT,
         .type = type,
-		.gfx_layer = gfx_layer,
+		.gfx_layer = 0,
 		.hitbox = {
 			.lpadding = 1.0f,
 			.rpadding = 1.0f,
@@ -78,7 +78,7 @@ sprite_t sprite_create( float x, float y, sprite_type_t type, unsigned int gfx_l
 			sprite.hitbox.tpadding = 6.0f;
 
 			sprite.graphics = engine_add_sprite(
-				gfx_layer,
+				0,
 				( rect_t ){ sprite.x, sprite.y, sprite.w, sprite.h },
 				( rect_t ){ get_tileset_sprite_x( 0.0f ), get_tileset_sprite_y( 0.0f ), sprite.w, sprite.h }
 			);
@@ -90,7 +90,7 @@ sprite_t sprite_create( float x, float y, sprite_type_t type, unsigned int gfx_l
 			sprite.maxspeed = 0.5f;
 
 			sprite.graphics = engine_add_sprite(
-				gfx_layer,
+				0,
 				( rect_t ){ sprite.x, sprite.y, sprite.w, sprite.h },
 				( rect_t ){ get_tileset_sprite_x( 0.0f ), get_tileset_sprite_y( 60.0f ), sprite.w, sprite.h }
 			);
