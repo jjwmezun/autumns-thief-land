@@ -767,7 +767,6 @@ void engine_render( const struct camera_t * camera )
 	else
 	{
 		// Render framebuffer to main buffer.
-		update_viewport();
 		glClearColor( 0.0f, 0.0f, 0.0f, 1.0f );
 		glClear( GL_COLOR_BUFFER_BIT );
 		glUseProgram( fbprogram );
@@ -779,6 +778,7 @@ void engine_render( const struct camera_t * camera )
 	}
 
 	render_inventory();
+	update_viewport();
 
 	glBindFramebuffer( GL_FRAMEBUFFER, 0 );
 
@@ -2522,7 +2522,8 @@ static void update_viewport()
 {
 	float viewportw = WINDOW_WIDTH_PIXELS * magnification;
 	float viewporth = WINDOW_HEIGHT_PIXELS * magnification;
-	float viewportx = floor( ( double )( screen_width - viewportw ) / 2.0 );
-	float viewporty = floor( ( double )( screen_height - viewporth ) / 2.0 );
+	float viewportx = ( ( float )( screen_width ) - viewportw ) / 2.0;
+	float viewporty = ( ( float )( screen_height ) - viewporth ) / 2.0;
+	printf( "Viewport: sw=%f, sh=%f, x=%f, y=%f, w=%f, h=%f\n", ( float )( screen_width ), ( float )( screen_height ), viewportx, viewporty, viewportw, viewporth );
 	glViewport( viewportx, viewporty, viewportw, viewporth );
 }
