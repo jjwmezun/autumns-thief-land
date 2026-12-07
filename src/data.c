@@ -395,6 +395,35 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 						}
 					}
 					break;
+					case ( OBJECT_TYPE_GENERAL_LADDER ):
+					{
+						const uint16_t x = get_uint16_from_bytes( data.data, pointer );
+						pointer += 2;
+						const uint16_t y = get_uint16_from_bytes( data.data, pointer );
+						pointer += 2;
+						const uint8_t h = data.data[ pointer++ ];
+						printf( "General Ladder - X: %u, Y: %u, Height: %u\n", x, y, h );
+
+						for ( uint8_t yi = y; yi < h + y; ++yi )
+						{
+							map_make_tile_climb( &map, x, yi );
+						}
+
+						for ( uint8_t yi = y; yi < h + y; ++yi )
+						{
+							engine_add_block
+							(
+								0,
+								( tile_gfx_args_t ) {
+									.x = 16.0f * ( float )( x ),
+									.y = 16.0f * ( float )( yi ),
+									.srcx = get_tileset_block_x( 11.0f ),
+									.srcy = get_tileset_block_y( 2.0f )
+								}
+							);
+						}
+					}
+					break;
 					case ( OBJECT_TYPE_URBAN_GROUND ):
 					{
 						const uint16_t id = get_uint16_from_bytes( data.data, pointer );
@@ -1782,8 +1811,15 @@ static void generate_level_layers_from_data( map_t * map, uint32_t * pointer, un
 				const uint8_t graphics = data.data[ ( *pointer )++ ];
 				const float scrollx = get_float_from_bytes( data.data, *pointer );
 				*pointer += 4;
-				const uint32_t scrolly = get_uint32_from_bytes( data.data, *pointer );
+				const float scrolly = get_float_from_bytes( data.data, *pointer );
 				*pointer += 4;
+				const float offsetx = get_float_from_bytes( data.data, *pointer );
+				*pointer += 4;
+				const float offsety = get_float_from_bytes( data.data, *pointer );
+				*pointer += 4;
+				const uint8_t repeat_byte = data.data[ ( *pointer )++ ];
+				const unsigned int repeat_x = ( repeat_byte >> 7 ) & 1;
+				const unsigned int repeat_y = ( repeat_byte >> 6 ) & 1;
 				engine_init_layer( layer_group, i, GFX_LAYER_TYPE_IMG );
 
 				gfx_data_t bg_gfx_data = data_get_background_gfx_data( graphics );
@@ -1796,7 +1832,22 @@ static void generate_level_layers_from_data( map_t * map, uint32_t * pointer, un
 						bgpixels[ y * bg_gfx_data.width + x ] = bg_gfx_data.pixels[ y * bg_gfx_data.width + x ] * 32;
 					}
 				}
-				engine_change_img_layer_texture( layer_group, i, bgpixels, bg_gfx_data.width, bg_gfx_data.height, map->width, map->height, scrollx, 1.0f );
+				engine_change_img_layer_texture
+				(
+					layer_group,
+					i,
+					bgpixels,
+					bg_gfx_data.width,
+					bg_gfx_data.height,
+					map->width,
+					map->height,
+					scrollx,
+					scrolly,
+					repeat_x,
+					repeat_y,
+					offsetx,
+					offsety
+				);
 			}
 			break;
 			case LAYER_TYPE_RAIN:

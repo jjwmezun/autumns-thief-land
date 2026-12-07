@@ -71,7 +71,11 @@ void engine_change_img_layer_texture
 	size_t map_width,
 	size_t map_height,
 	float scroll_x,
-	float scroll_y
+	float scroll_y,
+	unsigned int repeat_x,
+	unsigned int repeat_y,
+	float offset_x,
+	float offset_y
 );
 void engine_change_texture( const unsigned char * pixels );
 float engine_get_ticks();

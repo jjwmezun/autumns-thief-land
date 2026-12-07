@@ -1438,3 +1438,13 @@ void map_make_tile_solid( map_t * map, int x, int y )
 
 	map->tiles[ y * map->width + x ] = create_solid_tile();
 }
+
+void map_make_tile_climb( map_t * map, int x, int y )
+{
+	if ( x < 0 || y < 0 || x >= map->width || y >= map->height )
+	{
+		return;
+	}
+
+	map->tiles[ y * map->width + x ] = create_climb_tile();
+}

@@ -89,6 +89,8 @@ typedef struct img_graphic_t
 	float texmodel[ 9 ];
 	GLuint texture;
 	unsigned int texture_id;
+	unsigned int repeat_x;
+	unsigned int repeat_y;
 }
 img_graphic_t;
 
@@ -158,7 +160,7 @@ static void init_spotlight();
 static void init_sprite_renderer();
 static void init_tile_renderer();
 static void render_bg_color();
-static void render_bg_layer( const img_graphic_t * bg, const camera_t * camera );
+static void render_img_layer( const img_graphic_t * bg, const camera_t * camera );
 static void render_blocks( const tile_graphic_t * tiles, uint_fast16_t tiles_count, const camera_t * camera );
 static void render_inventory();
 static void render_rects( const rect_graphic_t * rects, uint_fast16_t rects_count, const camera_t * camera );
@@ -445,7 +447,11 @@ void engine_change_img_layer_texture
 	size_t map_width,
 	size_t map_height,
 	float scroll_x,
-	float scroll_y
+	float scroll_y,
+	unsigned int repeat_x,
+	unsigned int repeat_y,
+	float offset_x,
+	float offset_y
 )
 {
 	if ( layer >= MAX_GFX_LAYER )
@@ -468,23 +474,51 @@ void engine_change_img_layer_texture
 
 	glUseProgram( img_layer_program );
 
+	list[ layer ].data.img.offset_x = offset_x;
+	list[ layer ].data.img.offset_y = offset_y;
 	list[ layer ].data.img.scroll_x = scroll_x;
 	list[ layer ].data.img.scroll_y = scroll_y;
 	list[ layer ].data.img.texture_width = ( float )( width );
 	list[ layer ].data.img.texture_height = ( float )( height );
-	const float map_width_pixels = ( float )( map_width * 16 );
-	const float map_height_pixels = ( float )( map_height * 16 );
-	const float xmulti = MAX( map_width_pixels, WINDOW_WIDTH_PIXELS_F );
-	const float ymulti = MAX( map_height_pixels, WINDOW_HEIGHT_PIXELS_F );
-	const float xmulti2 = xmulti / WINDOW_WIDTH_PIXELS_F;
-	const float ymulti2 = ymulti / WINDOW_HEIGHT_PIXELS_F;
-	const float xmulti3 = 1.0f + xmulti2 * list[ layer ].data.img.scroll_x;
-	const float ymulti3 = 1.0f + ymulti2 * list[ layer ].data.img.scroll_y;
-	list[ layer ].data.img.scale_x = xmulti3 * 2.0f;
-	list[ layer ].data.img.scale_y = ymulti3 * 2.0f;
-	const float texscalex = WINDOW_WIDTH_PIXELS_F / list[ layer ].data.img.texture_width * list[ layer ].data.img.scale_x;
-	const float texscaley = WINDOW_HEIGHT_PIXELS_F / list[ layer ].data.img.texture_height * list[ layer ].data.img.scale_y;
+	list[ layer ].data.img.repeat_x = repeat_x;
+	list[ layer ].data.img.repeat_y = repeat_y;
 
+	float texscalex = 0.0f;
+	float scale_x = 0.0f;
+	if ( repeat_x )
+	{
+		const float map_width_pixels = ( float )( map_width * 16 );
+		const float xmulti = MAX( map_width_pixels, WINDOW_WIDTH_PIXELS_F );
+		const float xmulti2 = xmulti / WINDOW_WIDTH_PIXELS_F;
+		const float xmulti3 = 1.0f + xmulti2 * list[ layer ].data.img.scroll_x;
+		scale_x = xmulti3 * 2.0f;
+		texscalex = WINDOW_WIDTH_PIXELS_F / list[ layer ].data.img.texture_width * scale_x;
+	}
+	else
+	{
+		scale_x = list[ layer ].data.img.texture_width / WINDOW_WIDTH_PIXELS_F;
+		texscalex = 1.0f;
+	}
+
+	float texscaley = 0.0f;
+	float scale_y = 0.0f;
+	if ( repeat_y )
+	{
+		const float map_height_pixels = ( float )( map_height * 16 );
+		const float ymulti = MAX( map_height_pixels, WINDOW_HEIGHT_PIXELS_F );
+		const float ymulti2 = ymulti / WINDOW_HEIGHT_PIXELS_F;
+		const float ymulti3 = 1.0f + ymulti2 * list[ layer ].data.img.scroll_y;
+		scale_y = ymulti3 * 2.0f;
+		texscaley = WINDOW_HEIGHT_PIXELS_F / list[ layer ].data.img.texture_height * scale_y;
+	}
+	else
+	{
+		scale_y = list[ layer ].data.img.texture_height / WINDOW_HEIGHT_PIXELS_F;
+		texscaley = 1.0f;
+	}
+
+	list[ layer ].data.img.scale_x = scale_x;
+	list[ layer ].data.img.scale_y = scale_y;
 	list[ layer ].data.img.texmodel[ 0 ] = texscalex;
 	list[ layer ].data.img.texmodel[ 1 ] = 0.0f;
 	list[ layer ].data.img.texmodel[ 2 ] = 0.0f;
@@ -687,7 +721,7 @@ void engine_render( const struct camera_t * camera )
 				render_rects( bg_layers[ i ].data.rect.rect, bg_layers[ i ].data.rect.count, camera );
 			break;
 			case GFX_LAYER_TYPE_IMG:
-				render_bg_layer( &bg_layers[ i ].data.img, camera );
+				render_img_layer( &bg_layers[ i ].data.img, camera );
 			break;
 		}
 	}
@@ -706,7 +740,7 @@ void engine_render( const struct camera_t * camera )
 				render_rects( fg_layers[ i ].data.rect.rect, fg_layers[ i ].data.rect.count, camera );
 			break;
 			case GFX_LAYER_TYPE_IMG:
-				render_bg_layer( &fg_layers[ i ].data.img, camera );
+				render_img_layer( &fg_layers[ i ].data.img, camera );
 			break;
 		}
 	}
@@ -2287,15 +2321,15 @@ static void render_bg_color()
 	glDrawElements( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0 );
 }
 
-static void render_bg_layer( const img_graphic_t * bg, const camera_t * camera )
+static void render_img_layer( const img_graphic_t * img, const camera_t * camera )
 {
 	glUseProgram( img_layer_program );
 
 	// Update camera.
 	const float camera_mat[ 9 ] =
 	{
-		1.0f, 0.0f, -( camera->x * 2.0f / WINDOW_WIDTH_PIXELS_F ) * bg->scroll_x,
-		0.0f, 1.0f, ( camera->y * 2.0f / WINDOW_HEIGHT_PIXELS_F ) * bg->scroll_y,
+		1.0f, 0.0f, -( camera->x * 2.0f / WINDOW_WIDTH_PIXELS_F ) * img->scroll_x,
+		0.0f, 1.0f, ( camera->y * 2.0f / WINDOW_HEIGHT_PIXELS_F ) * img->scroll_y,
 		0.0f, 0.0f, 1.0f,
 	};
 	glUniformMatrix3fv( img_layer_camera_location, 1, GL_FALSE, camera_mat );
@@ -2303,14 +2337,22 @@ static void render_bg_layer( const img_graphic_t * bg, const camera_t * camera )
 	// Update palette.
 	glUniform1f( img_layer_palette_index_location, palette_index );
 
-	const float bgw = bg->scale_x * WINDOW_WIDTH_PIXELS_F;
-	const float bgh = bg->scale_y * WINDOW_HEIGHT_PIXELS_F;
-	const float xoffset = bg->offset_x > 0.0f
-		? -bg->texture_width + bg->offset_x
-		: bg->offset_x;
-	const float yoffset = bg->offset_y > 0.0f
-		? -bg->texture_height + bg->offset_y
-		: bg->offset_y;
+	const float bgw = img->scale_x * WINDOW_WIDTH_PIXELS_F;
+	const float bgh = img->scale_y * WINDOW_HEIGHT_PIXELS_F;
+	const float xoffset = img->repeat_x
+		? (
+			img->offset_x > 0.0f
+				? -img->texture_width + img->offset_x
+				: img->offset_x
+		)
+		: img->offset_x;
+	const float yoffset = img->repeat_y
+		? (
+			img->offset_y > 0.0f
+				? -img->texture_height + img->offset_y
+				: img->offset_y
+		)
+		: img->offset_y;
 	const float bgcenterx = bgw / 2.0f + xoffset;
 	const float bgcentery = bgh / 2.0f + yoffset;
 	const float screencenterx = WINDOW_WIDTH_PIXELS_F / 2.0f;
@@ -2322,13 +2364,13 @@ static void render_bg_layer( const img_graphic_t * bg, const camera_t * camera )
 
 	const float model[ 9 ] =
 	{
-		bg->scale_x, 0.0f, xpos,
-		0.0f, bg->scale_y, -ypos,
+		img->scale_x, 0.0f, xpos,
+		0.0f, img->scale_y, -ypos,
 		0.0f, 0.0f, 1.0f,
 	};
 	glUniformMatrix3fv( img_layer_model_location, 1, GL_FALSE, model );
-	glUniformMatrix3fv( img_layer_texmodel_location, 1, GL_FALSE, bg->texmodel );
-	glUniform1i( img_layer_u_texture_location, get_bg_texture_num_from_id( bg->texture_id ) );
+	glUniformMatrix3fv( img_layer_texmodel_location, 1, GL_FALSE, img->texmodel );
+	glUniform1i( img_layer_u_texture_location, get_bg_texture_num_from_id( img->texture_id ) );
 
 	// Draw graphics.
 	glBindVertexArray( bg_layer_vao );

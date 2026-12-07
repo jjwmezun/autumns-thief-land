@@ -101,6 +101,7 @@ int main()
 			layer_update( &map.layers[ i ] );
 		}
 
+		/*
 		if ( input_pressed_up() )
 		{
 			zoom += 0.1f;
@@ -114,7 +115,7 @@ int main()
 				zoom = 1.0f;
 			}
 			engine_set_blur_zoom( zoom );
-		}
+		}*/
 
 		inventory_update();
 		engine_lv_inventory_update( inventory_get_lv_pts_display() );
