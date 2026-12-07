@@ -5,6 +5,31 @@
 #define RAIN_Y( h ) ( rand_range( -( h ) - 4.0f, -( h ) - 224.0f ) )
 #define RAIN_VY() ( rand_range( 0.2f, 4.0f ) )
 
+
+layer_t layer_add_img(
+	unsigned int layer_group,
+	unsigned int gfx_layer,
+	float offsetx,
+	float offsety,
+	float movex,
+	float movey,
+    float width,
+    float height
+)
+{
+	layer_t layer = { 0 };
+	layer.type = LAYER_TYPE_IMAGE;
+	layer.data.img.layer_group = layer_group;
+	layer.data.img.gfx_layer = gfx_layer;
+	layer.data.img.offsetx = offsetx;
+	layer.data.img.offsety = offsety;
+	layer.data.img.movex = movex;
+	layer.data.img.movey = movey;
+	layer.data.img.width = width;
+	layer.data.img.height = height;
+	return layer;
+}
+
 layer_t layer_add_rain( unsigned int layer_group, unsigned int gfx_layer )
 {
 	layer_t layer = { 0 };
@@ -31,6 +56,36 @@ void layer_update( layer_t * layer )
 {
     switch ( layer->type )
     {
+        case LAYER_TYPE_IMAGE:
+        {
+            // Update logic for image layers if needed
+            const float movex = layer->data.img.movex;
+            const float movey = layer->data.img.movey;
+            const float width = layer->data.img.width;
+            const float height = layer->data.img.height;
+            layer->data.img.offsetx += movex;
+            layer->data.img.offsety += movey;
+            while ( layer->data.img.offsetx < -width )
+            {
+                layer->data.img.offsetx += width;
+            }
+            while ( layer->data.img.offsetx > width )
+            {
+                layer->data.img.offsetx -= width;
+            }
+            while ( layer->data.img.offsety < -height )
+            {
+                layer->data.img.offsety += height;
+            }
+            while ( layer->data.img.offsety > height )
+            {
+                layer->data.img.offsety -= height;
+            }
+            const float offsetx = layer->data.img.offsetx;
+            const float offsety = layer->data.img.offsety;
+            engine_update_img_layer_offset( layer->data.img.layer_group, layer->data.img.gfx_layer, offsetx, offsety );
+        }
+        break;
         case LAYER_TYPE_RAIN:
         {
             for ( size_t i = 0; i < RAIN_COUNT; ++i )

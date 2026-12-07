@@ -1840,6 +1840,8 @@ static void generate_level_layers_from_data( map_t * map, uint32_t * pointer, un
 			break;
 			case LAYER_TYPE_IMAGE:
 			{
+				engine_init_layer( layer_group, i, GFX_LAYER_TYPE_IMG );
+
 				const uint8_t graphics = data.data[ ( *pointer )++ ];
 				const float scrollx = get_float_from_bytes( data.data, *pointer );
 				*pointer += 4;
@@ -1852,7 +1854,12 @@ static void generate_level_layers_from_data( map_t * map, uint32_t * pointer, un
 				const uint8_t repeat_byte = data.data[ ( *pointer )++ ];
 				const unsigned int repeat_x = ( repeat_byte >> 7 ) & 1;
 				const unsigned int repeat_y = ( repeat_byte >> 6 ) & 1;
-				engine_init_layer( layer_group, i, GFX_LAYER_TYPE_IMG );
+				const unsigned int alpha_byte = data.data[ ( *pointer )++ ];
+				const float alpha = ( float )( alpha_byte ) / 255.0f;
+				const float movex = get_float_from_bytes( data.data, *pointer );
+				*pointer += 4;
+				const float movey = get_float_from_bytes( data.data, *pointer );
+				*pointer += 4;
 
 				gfx_data_t bg_gfx_data = data_get_background_gfx_data( graphics );
 				unsigned char bgpixels[ bg_gfx_data.width * bg_gfx_data.height ];
@@ -1878,8 +1885,10 @@ static void generate_level_layers_from_data( map_t * map, uint32_t * pointer, un
 					repeat_x,
 					repeat_y,
 					offsetx,
-					offsety
+					offsety,
+					alpha
 				);
+				map_add_layer( map, layer_add_img( layer_group, i, offsetx, offsety, movex, movey, ( float )( bg_gfx_data.width ), ( float )( bg_gfx_data.height ) ) );
 			}
 			break;
 			case LAYER_TYPE_RAIN:
@@ -1890,7 +1899,7 @@ static void generate_level_layers_from_data( map_t * map, uint32_t * pointer, un
 					printf( "Maximum layer count reached.\n" );
 					exit( 1 );
 				}
-				map->layers[ map->layer_count++ ] = layer_add_rain( layer_group, i );
+				map_add_layer( map, layer_add_rain( layer_group, i ) );
 			}
 			break;
 			default:

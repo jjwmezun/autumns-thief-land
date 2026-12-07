@@ -34,11 +34,33 @@ typedef struct layer_t
             raindrop_t drops[ RAIN_COUNT ];
         }
         rain;
+		struct
+		{
+			unsigned int layer_group;
+            unsigned int gfx_layer;
+            float offsetx;
+            float offsety;
+			float movex;
+			float movey;
+			float width;
+			float height;
+		}
+		img;
 	}
     data;
 }
 layer_t;
 
+layer_t layer_add_img(
+	unsigned int layer_group,
+	unsigned int gfx_layer,
+	float offsetx,
+	float offsety,
+	float movex,
+	float movey,
+	float width,
+	float height
+);
 layer_t layer_add_rain( unsigned int layer_group, unsigned int gfx_layer );
 void layer_update( layer_t * layer );
 

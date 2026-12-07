@@ -75,7 +75,8 @@ void engine_change_img_layer_texture
 	unsigned int repeat_x,
 	unsigned int repeat_y,
 	float offset_x,
-	float offset_y
+	float offset_y,
+	float alpha
 );
 void engine_change_texture( const unsigned char * pixels );
 float engine_get_ticks();
@@ -100,7 +101,7 @@ void engine_set_sprite_x( unsigned int layer, sprite_id_t sprite_id, float x );
 void engine_set_sprite_y( unsigned int layer, sprite_id_t sprite_id, float y );
 //void engine_set_tile_y( unsigned int layer, tile_id_t id, float y );
 void engine_sleep( uint16_t ms );
-void engine_update_bg_layer_offset( float x, float y );
+void engine_update_img_layer_offset( unsigned int layer_group, unsigned int layer, float x, float y );
 unsigned int input_pressed_down();
 unsigned int input_pressed_jump();
 unsigned int input_pressed_left();

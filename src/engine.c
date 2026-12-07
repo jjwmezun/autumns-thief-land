@@ -86,6 +86,7 @@ typedef struct img_graphic_t
 	float scale_y;
 	float offset_x;
 	float offset_y;
+	float alpha;
 	float texmodel[ 9 ];
 	GLuint texture;
 	unsigned int texture_id;
@@ -211,12 +212,13 @@ static GLuint block_palette_index_location;
 static GLuint block_camera_location;
 static GLuint block_animation_location;
 static GLuint img_layer_program;
-static GLuint bg_layer_vao;
+static GLuint img_layer_vao;
 static GLuint img_layer_palette_index_location;
 static GLuint img_layer_camera_location;
 static GLuint img_layer_model_location;
 static GLuint img_layer_texmodel_location;
 static GLuint img_layer_u_texture_location;
+static GLuint img_layer_alpha_location;
 static GLuint spotlight_program;
 static GLuint spotlight_vao;
 static GLuint spotlight_texture;
@@ -451,7 +453,8 @@ void engine_change_img_layer_texture
 	unsigned int repeat_x,
 	unsigned int repeat_y,
 	float offset_x,
-	float offset_y
+	float offset_y,
+	float alpha
 )
 {
 	if ( layer >= MAX_GFX_LAYER )
@@ -482,6 +485,7 @@ void engine_change_img_layer_texture
 	list[ layer ].data.img.texture_height = ( float )( height );
 	list[ layer ].data.img.repeat_x = repeat_x;
 	list[ layer ].data.img.repeat_y = repeat_y;
+	list[ layer ].data.img.alpha = alpha;
 
 	float texscalex = 0.0f;
 	float scale_x = 0.0f;
@@ -1147,10 +1151,17 @@ void engine_sleep( uint16_t ms )
 	SDL_Delay( ms );
 }
 
-void engine_update_bg_layer_offset( float x, float y )
+void engine_update_img_layer_offset( unsigned int layer_group, unsigned int layer, float x, float y )
 {
-	//bg_layer_offset_x = fmod( bg_layer_offset_x + x, bg_layer_texture_width );
-	//bg_layer_offset_y = fmod( bg_layer_offset_y + y, bg_layer_texture_height );
+	if ( layer >= LAYERS_PER_TYPE )
+	{
+		fprintf( stderr, "Invalid layer ID: %u\n", layer );
+		return;
+	}
+
+	gfx_layer_t * gfx_layer = layer_group == LAYER_GROUP_FG ? fg_layers : bg_layers;
+	gfx_layer[ layer ].data.img.offset_x = x;
+	gfx_layer[ layer ].data.img.offset_y = y;
 }
 
 unsigned int input_pressed_down()
@@ -1243,6 +1254,10 @@ static GLuint get_img_texture_from_id( unsigned int texture_id )
 		case 1: return GL_TEXTURE6;
 		case 2: return GL_TEXTURE7;
 		case 3: return GL_TEXTURE8;
+		case 4: return GL_TEXTURE9;
+		case 5: return GL_TEXTURE10;
+		case 6: return GL_TEXTURE11;
+		case 7: return GL_TEXTURE12;
 		default: {
 			printf( "Invalid texture ID: %u\n", texture_id );
 			return 0;
@@ -1258,6 +1273,10 @@ static unsigned int get_bg_texture_num_from_id( unsigned int texture_id )
 		case 1: return 6;
 		case 2: return 7;
 		case 3: return 8;
+		case 4: return 9;
+		case 5: return 10;
+		case 6: return 11;
+		case 7: return 12;
 		default: {
 			printf( "Invalid texture ID: %u\n", texture_id );
 			return 0;
@@ -1386,6 +1405,7 @@ static void init_img_layer_renderer()
 		"uniform sampler2D u_texture;\n"
 		"uniform sampler2D u_palette_texture;\n"
 		"uniform float u_palette_index;\n"
+		"uniform float u_alpha;\n"
 		"\n"
 		"void main()\n"
 		"{\n"
@@ -1399,6 +1419,7 @@ static void init_img_layer_renderer()
 		"		u_palette_texture,\n"
 		"		vec2( color_index, u_palette_index )\n"
 		"	);\n"
+		"	gl_FragColor.a *= u_alpha;\n"
 		"}\n";
 	
 	img_layer_program = create_shader_program( vertex_shader_src, fragment_shader_src );
@@ -1417,8 +1438,8 @@ static void init_img_layer_renderer()
 		1, 2, 3
 	};
 
-	glGenVertexArrays( 1, &bg_layer_vao );
-	glBindVertexArray( bg_layer_vao );
+	glGenVertexArrays( 1, &img_layer_vao );
+	glBindVertexArray( img_layer_vao );
 	GLuint vbo;
 	glGenBuffers( 1, &vbo );
 	glBindBuffer( GL_ARRAY_BUFFER, vbo );
@@ -1438,6 +1459,8 @@ static void init_img_layer_renderer()
 	glUniform1i( bg_layer_u_palette_texture_location, 1 );
 	img_layer_palette_index_location = glGetUniformLocation( img_layer_program, "u_palette_index" );
 	glUniform1f( img_layer_palette_index_location, 0.0f );
+	img_layer_alpha_location = glGetUniformLocation( img_layer_program, "u_alpha" );
+	glUniform1f( img_layer_alpha_location, 1.0f );
 
 	// Set up camera uniform.
 	img_layer_camera_location = glGetUniformLocation( img_layer_program, "u_camera" );
@@ -2371,9 +2394,10 @@ static void render_img_layer( const img_graphic_t * img, const camera_t * camera
 	glUniformMatrix3fv( img_layer_model_location, 1, GL_FALSE, model );
 	glUniformMatrix3fv( img_layer_texmodel_location, 1, GL_FALSE, img->texmodel );
 	glUniform1i( img_layer_u_texture_location, get_bg_texture_num_from_id( img->texture_id ) );
+	glUniform1f( img_layer_alpha_location, img->alpha );
 
 	// Draw graphics.
-	glBindVertexArray( bg_layer_vao );
+	glBindVertexArray( img_layer_vao );
 	glDrawElements( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0 );
 }
 
