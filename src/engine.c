@@ -454,36 +454,36 @@ void engine_change_img_layer_texture
 		return;
 	}
 
-	glActiveTexture( get_img_texture_from_id( bg_layers[ layer ].data.img.texture_id ) );
-	if ( bg_layers[ layer ].data.img.texture == 0 )
+	gfx_layer_t * list = layer_group == LAYER_GROUP_FG ? fg_layers : bg_layers;
+
+	glActiveTexture( get_img_texture_from_id( list[ layer ].data.img.texture_id ) );
+	if ( list[ layer ].data.img.texture == 0 )
 	{
-		glGenTextures( 1, &bg_layers[ layer ].data.img.texture );
+		glGenTextures( 1, &list[ layer ].data.img.texture );
 	}
-	glBindTexture( GL_TEXTURE_2D, bg_layers[ layer ].data.img.texture );
+	glBindTexture( GL_TEXTURE_2D, list[ layer ].data.img.texture );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RED, width, height, 0, GL_RED, GL_UNSIGNED_BYTE, pixels );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
 
 	glUseProgram( img_layer_program );
 
-	bg_layers[ layer ].data.img.scroll_x = scroll_x;
-	bg_layers[ layer ].data.img.scroll_y = scroll_y;
-	bg_layers[ layer ].data.img.texture_width = ( float )( width );
-	bg_layers[ layer ].data.img.texture_height = ( float )( height );
+	list[ layer ].data.img.scroll_x = scroll_x;
+	list[ layer ].data.img.scroll_y = scroll_y;
+	list[ layer ].data.img.texture_width = ( float )( width );
+	list[ layer ].data.img.texture_height = ( float )( height );
 	const float map_width_pixels = ( float )( map_width * 16 );
 	const float map_height_pixels = ( float )( map_height * 16 );
 	const float xmulti = MAX( map_width_pixels, WINDOW_WIDTH_PIXELS_F );
 	const float ymulti = MAX( map_height_pixels, WINDOW_HEIGHT_PIXELS_F );
 	const float xmulti2 = xmulti / WINDOW_WIDTH_PIXELS_F;
 	const float ymulti2 = ymulti / WINDOW_HEIGHT_PIXELS_F;
-	const float xmulti3 = 1.0f + xmulti2 * bg_layers[ layer ].data.img.scroll_x;
-	const float ymulti3 = 1.0f + ymulti2 * bg_layers[ layer ].data.img.scroll_y;
-	bg_layers[ layer ].data.img.scale_x = xmulti3 * 2.0f;
-	bg_layers[ layer ].data.img.scale_y = ymulti3 * 2.0f;
-	const float texscalex = WINDOW_WIDTH_PIXELS_F / bg_layers[ layer ].data.img.texture_width * bg_layers[ layer ].data.img.scale_x;
-	const float texscaley = WINDOW_HEIGHT_PIXELS_F / bg_layers[ layer ].data.img.texture_height * bg_layers[ layer ].data.img.scale_y;
-
-	gfx_layer_t * list = layer_group == LAYER_GROUP_FG ? fg_layers : bg_layers;
+	const float xmulti3 = 1.0f + xmulti2 * list[ layer ].data.img.scroll_x;
+	const float ymulti3 = 1.0f + ymulti2 * list[ layer ].data.img.scroll_y;
+	list[ layer ].data.img.scale_x = xmulti3 * 2.0f;
+	list[ layer ].data.img.scale_y = ymulti3 * 2.0f;
+	const float texscalex = WINDOW_WIDTH_PIXELS_F / list[ layer ].data.img.texture_width * list[ layer ].data.img.scale_x;
+	const float texscaley = WINDOW_HEIGHT_PIXELS_F / list[ layer ].data.img.texture_height * list[ layer ].data.img.scale_y;
 
 	list[ layer ].data.img.texmodel[ 0 ] = texscalex;
 	list[ layer ].data.img.texmodel[ 1 ] = 0.0f;
