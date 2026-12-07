@@ -175,6 +175,15 @@ level_data_t data_get_level_data( unsigned int n )
 #define OBJECT_TYPE_SPRITE_PLAYER 0
 #define OBJECT_TYPE_SPRITE_APPLE  1
 
+color_t data_get_main_palette_color( unsigned int palette, unsigned int color )
+{
+	const size_t palette_count = data_get_main_palette_count();
+	const size_t after_palette_name_pointers = 2 + palette_count * 4 + data_get_overworld_palette_count() * 4;
+	uint32_t pointer = get_uint32_from_bytes( data.data, after_palette_name_pointers );
+	const uint16_t color_bytes = get_uint16_from_bytes( data.data, pointer + 14 * palette + 2 * color );
+	return decode_color_bytes( color_bytes );
+}
+
 map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 {
 	map_t map;

@@ -53,6 +53,7 @@ level_data_t data_get_level_data( unsigned int n );
 map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system );
 unsigned char * data_get_universal_block_gfx_data();
 size_t data_get_main_palette_count();
+color_t data_get_main_palette_color( unsigned int palette, unsigned int color );
 unsigned char * data_get_main_palette_data();
 size_t data_get_overworld_palette_count();
 unsigned char * data_get_sprite_gfx_data();
