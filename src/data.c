@@ -15,6 +15,7 @@
 #define GOAL_TYPE_KEYCANE     0
 #define GOAL_TYPE_COLLECT_PTS 1
 
+static color_t decode_color_bytes( const uint16_t value );
 static void generate_level_layers_from_data( map_t * map, uint32_t * pointer, unsigned int layer_group );
 static void get_bits_from_byte( unsigned char byte, uint8_t * bits );
 static unsigned char * data_get_gfx_data( uint32_t pointer, size_t width, size_t height );
@@ -186,7 +187,15 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 	map.height = get_uint16_from_bytes( data.data, pointer );
 	pointer += 2;
 	map.palette = data.data[ pointer++ ];
-	printf( "Palette: %u\n", map.palette );
+
+	const unsigned int bg_color_type = data.data[ pointer++ ];
+	const uint16_t bg_color_1_bytes = get_uint16_from_bytes( data.data, pointer );
+	pointer += 2;
+	const uint16_t bg_color_2_bytes = get_uint16_from_bytes( data.data, pointer );
+	pointer += 2;
+	const color_t bg_color_1 = decode_color_bytes( bg_color_1_bytes );
+	const color_t bg_color_2 = decode_color_bytes( bg_color_2_bytes );
+	engine_set_bg_color_gradient( bg_color_type, bg_color_1, bg_color_2 );
 
 	map.tiles = ( tile_t * )( calloc( map.width * map.height, sizeof( tile_t ) ));
 
@@ -1792,6 +1801,20 @@ unsigned char * data_get_main_palette_data()
 size_t data_get_overworld_palette_count()
 {
 	return data.data[ 1 ];
+}
+
+static color_t decode_color_bytes( const uint16_t value )
+{
+	const uint8_t r = ( ( value >> 11 ) & 0x1F ) * 8;
+	const uint8_t g = ( ( value >> 6 ) & 0x3F ) * 8;
+	const uint8_t b = ( ( value >> 1 ) & 0x1F ) * 8;
+	const uint8_t a = value & 0x01;
+	return ( color_t ){
+		( float )( r ) / 255.0f,
+		( float )( g ) / 255.0f,
+		( float )( b ) / 255.0f,
+		( float )( a )
+	};
 }
 
 static void generate_level_layers_from_data( map_t * map, uint32_t * pointer, unsigned int layer_group )

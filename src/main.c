@@ -82,12 +82,6 @@ int main()
 	camera_t camera = { 0.0f, 0.0f, WINDOW_WIDTH_PIXELS_F, WINDOW_HEIGHT_PIXELS_F };
 
 	engine_set_palette_index( map.palette );
-	engine_set_bg_color_gradient
-	(
-		DIR_DOWN,
-		( color_t ){ 1.0f, 0.914f, 0.616f, 1.0f },
-		( color_t ){ 0.129f, 0.263f, 0.075f, 1.0f }
-	);
 
 	while ( running )
 	{
