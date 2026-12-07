@@ -4,10 +4,12 @@
 #include "config.h"
 #include "engine.h"
 
-#define LAYER_TYPE_BLOCK      0
-#define LAYER_TYPE_SPRITE     1
-#define LAYER_TYPE_BACKGROUND 2
-#define LAYER_TYPE_RAIN       3
+#define LAYER_TYPE_EMPTY 0
+#define LAYER_TYPE_IMAGE 1
+#define LAYER_TYPE_RAIN  2
+
+#define LAYER_GROUP_BG 0
+#define LAYER_GROUP_FG 1
 
 #define RAIN_COUNT ( WINDOW_WIDTH_PIXELS * 2 )
 
@@ -27,6 +29,7 @@ typedef struct layer_t
 	{
         struct
         {
+			unsigned int layer_group;
             unsigned int gfx_layer;
             raindrop_t drops[ RAIN_COUNT ];
         }
@@ -36,7 +39,7 @@ typedef struct layer_t
 }
 layer_t;
 
-layer_t layer_add_rain( unsigned int gfx_layer );
+layer_t layer_add_rain( unsigned int layer_group, unsigned int gfx_layer );
 void layer_update( layer_t * layer );
 
 #endif // LAYER_H

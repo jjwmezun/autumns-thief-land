@@ -4,11 +4,12 @@
 #include <inttypes.h>
 #include <stddef.h>
 
-#define GFX_LAYER_TYPE_RECT 0
-#define GFX_LAYER_TYPE_SPRITE 1
-#define GFX_LAYER_TYPE_TILE 2
-#define GFX_LAYER_TYPE_BG 3
-#define GFX_LAYER_TYPE_BLOCK 4
+#define GFX_LAYER_TYPE_EMPTY 0
+#define GFX_LAYER_TYPE_RECT 1
+#define GFX_LAYER_TYPE_SPRITE 2
+#define GFX_LAYER_TYPE_TILE 3
+#define GFX_LAYER_TYPE_IMG 4
+#define GFX_LAYER_TYPE_BLOCK 5
 
 struct camera_t;
 
@@ -56,13 +57,13 @@ float get_tileset_block_y( float y );
 float get_tileset_universal_x( float x );
 float get_tileset_universal_y( float y );
 block_id_t engine_add_block( unsigned int layer, tile_gfx_args_t args );
-unsigned int engine_add_bg_layer( unsigned int type );
-unsigned int engine_add_fg_layer( unsigned int type );
+void engine_init_layer( unsigned int layer_group, unsigned int layer, unsigned int type );
 rect_gfx_id_t engine_add_rect( unsigned int layer, rect_t rect, unsigned int color, float alpha );
 sprite_id_t engine_add_sprite( unsigned int layer, rect_t pos, rect_t texcoords );
 //tile_id_t engine_add_tile( unsigned int layer, tile_gfx_args_t args );
-void engine_change_bg_layer_texture
+void engine_change_img_layer_texture
 (
+	unsigned int layer_group,
 	unsigned int layer,
 	const unsigned char * pixels,
 	size_t width,
@@ -82,9 +83,9 @@ void engine_set_bg_color( float r, float g, float b, float a );
 void engine_set_bg_color_gradient( unsigned int direction, color_t start, color_t end );
 void engine_set_block_y( unsigned int layer, tile_id_t id, float y );
 void engine_set_blur_zoom( float zoom );
-void engine_set_rect_h( unsigned int layer, rect_gfx_id_t rect_id, float h );
-void engine_set_rect_x( unsigned int layer, rect_gfx_id_t rect_id, float x );
-void engine_set_rect_y( unsigned int layer, rect_gfx_id_t rect_id, float y );
+void engine_set_rect_h( unsigned int layer_group, unsigned int layer, rect_gfx_id_t rect_id, float h );
+void engine_set_rect_x( unsigned int layer_group, unsigned int layer, rect_gfx_id_t rect_id, float x );
+void engine_set_rect_y( unsigned int layer_group, unsigned int layer, rect_gfx_id_t rect_id, float y );
 void engine_set_palette_index( unsigned int index );
 void engine_set_palettes( unsigned char * colors, size_t palette_count );
 void engine_set_sprite_flip_x( unsigned int layer, sprite_id_t sprite_id, unsigned int flip_x );

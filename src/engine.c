@@ -76,7 +76,7 @@ typedef struct tile_graphic_t
 }
 tile_graphic_t;
 
-typedef struct bg_graphic_t
+typedef struct img_graphic_t
 {
 	float scroll_x;
 	float scroll_y;
@@ -90,7 +90,7 @@ typedef struct bg_graphic_t
 	GLuint texture;
 	unsigned int texture_id;
 }
-bg_graphic_t;
+img_graphic_t;
 
 
 typedef struct block_layer_t
@@ -128,7 +128,7 @@ typedef struct gfx_layer_t
 		tile;
 		block_layer_t block;
 		sprite_layer_t sprite;
-		bg_graphic_t bg;
+		img_graphic_t img;
 	}
 	data;
 }
@@ -139,7 +139,7 @@ static float convert_graphic_h( float h );
 static float convert_graphic_x( float w, float x );
 static float convert_graphic_y( float h, float y );
 static GLuint create_shader_program( const char * vertex_shader_src, const char * fragment_shader_src );
-static GLuint get_bg_texture_from_id( unsigned int texture_id );
+static GLuint get_img_texture_from_id( unsigned int texture_id );
 static unsigned int get_bg_texture_num_from_id( unsigned int texture_id );
 static float get_block_x( float x );
 static float get_block_y( float y );
@@ -148,7 +148,7 @@ static float get_tile_y( float y );
 static float get_tile_srcx( float srcx );
 static float get_tile_srcy( float srcy );
 static void init_bg_color_renderer();
-static void init_bg_layer_renderer();
+static void init_img_layer_renderer();
 static void init_block_renderer();
 static void init_blur();
 static void init_framebuffers();
@@ -158,7 +158,7 @@ static void init_spotlight();
 static void init_sprite_renderer();
 static void init_tile_renderer();
 static void render_bg_color();
-static void render_bg_layer( const bg_graphic_t * bg, const camera_t * camera );
+static void render_bg_layer( const img_graphic_t * bg, const camera_t * camera );
 static void render_blocks( const tile_graphic_t * tiles, uint_fast16_t tiles_count, const camera_t * camera );
 static void render_inventory();
 static void render_rects( const rect_graphic_t * rects, uint_fast16_t rects_count, const camera_t * camera );
@@ -208,13 +208,13 @@ static GLuint block_instances_vbo;
 static GLuint block_palette_index_location;
 static GLuint block_camera_location;
 static GLuint block_animation_location;
-static GLuint bg_layer_program;
+static GLuint img_layer_program;
 static GLuint bg_layer_vao;
-static GLuint bg_layer_palette_index_location;
-static GLuint bg_layer_camera_location;
-static GLuint bg_layer_model_location;
-static GLuint bg_layer_texmodel_location;
-static GLuint bg_layer_u_texture_location;
+static GLuint img_layer_palette_index_location;
+static GLuint img_layer_camera_location;
+static GLuint img_layer_model_location;
+static GLuint img_layer_texmodel_location;
+static GLuint img_layer_u_texture_location;
 static GLuint spotlight_program;
 static GLuint spotlight_vao;
 static GLuint spotlight_texture;
@@ -229,9 +229,7 @@ static float palette_count = 0.0f;
 static float tile_animation = 0.0f;
 static size_t inventory_ptx_index;
 static gfx_layer_t bg_layers[ MAX_GFX_LAYER ];
-static size_t bg_layer_count = 0;
 static gfx_layer_t fg_layers[ MAX_GFX_LAYER ];
-static size_t fg_layer_count = 0;
 static block_layer_t block_layers[ MAX_BLOCK_LAYERS ];
 static sprite_layer_t sprite_layers[ MAX_SPRITE_LAYERS ];
 static unsigned int last_bg_texture = 0;
@@ -313,57 +311,32 @@ block_id_t engine_add_block( unsigned int layer, tile_gfx_args_t args )
 	return block_layers[ layer ].count++;
 }
 
-unsigned int engine_add_bg_layer( unsigned int type )
+void engine_init_layer( unsigned int layer_group, unsigned int layer, unsigned int type )
 {
-	if ( bg_layer_count >= MAX_GFX_LAYER )
+	if ( layer >= MAX_GFX_LAYER )
 	{
 		fprintf( stderr, "Maximum number of layers reached.\n" );
-		return 1;
+		return;
 	}
 
-	bg_layers[ bg_layer_count ].type = type;
+	gfx_layer_t * gfx_layer = layer_group == LAYER_GROUP_BG ? &bg_layers[ layer ] : &fg_layers[ layer ];
+	gfx_layer->type = type;
 
 	// Init layer.
 	switch ( type )
 	{
-		case GFX_LAYER_TYPE_BG:
+		case GFX_LAYER_TYPE_IMG:
 		{
 			// Init texture ID to unique value to prevent interfering with other BGs.
-			bg_layers[ bg_layer_count ].data.bg.texture_id = last_bg_texture++;
+			gfx_layer->data.img.texture_id = last_bg_texture++;
 		}
 		break;
 	}
-
-	return bg_layer_count++;
-}
-
-unsigned int engine_add_fg_layer( unsigned int type )
-{
-	if ( fg_layer_count >= MAX_GFX_LAYER )
-	{
-		fprintf( stderr, "Maximum number of layers reached.\n" );
-		return 1;
-	}
-
-	fg_layers[ fg_layer_count ].type = type;
-
-	// Init layer.
-	switch ( type )
-	{
-		case GFX_LAYER_TYPE_BG:
-		{
-			// Init texture ID to unique value to prevent interfering with other BGs.
-			fg_layers[ fg_layer_count ].data.bg.texture_id = last_bg_texture++;
-		}
-		break;
-	}
-
-	return fg_layer_count++;
 }
 
 rect_gfx_id_t engine_add_rect( unsigned int layer, rect_t rect, unsigned int color, float alpha )
 {
-	if ( layer >= fg_layer_count )
+	if ( layer >= MAX_GFX_LAYER )
 	{
 		fprintf( stderr, "Invalid layer index for adding rect: %u\n", layer );
 		return 1;
@@ -462,8 +435,9 @@ tile_id_t engine_add_tile( unsigned int layer, tile_gfx_args_t args )
 }
 	*/
 
-void engine_change_bg_layer_texture
+void engine_change_img_layer_texture
 (
+	unsigned int layer_group,
 	unsigned int layer,
 	const unsigned char * pixels,
 	size_t width,
@@ -474,50 +448,52 @@ void engine_change_bg_layer_texture
 	float scroll_y
 )
 {
-	if ( layer >= bg_layer_count )
+	if ( layer >= MAX_GFX_LAYER )
 	{
 		fprintf( stderr, "Invalid layer index for changing background texture: %u\n", layer );
 		return;
 	}
 
-	glActiveTexture( get_bg_texture_from_id( bg_layers[ layer ].data.bg.texture_id ) );
-	if ( bg_layers[ layer ].data.bg.texture == 0 )
+	glActiveTexture( get_img_texture_from_id( bg_layers[ layer ].data.img.texture_id ) );
+	if ( bg_layers[ layer ].data.img.texture == 0 )
 	{
-		glGenTextures( 1, &bg_layers[ layer ].data.bg.texture );
+		glGenTextures( 1, &bg_layers[ layer ].data.img.texture );
 	}
-	glBindTexture( GL_TEXTURE_2D, bg_layers[ layer ].data.bg.texture );
+	glBindTexture( GL_TEXTURE_2D, bg_layers[ layer ].data.img.texture );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RED, width, height, 0, GL_RED, GL_UNSIGNED_BYTE, pixels );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
 
-	glUseProgram( bg_layer_program );
+	glUseProgram( img_layer_program );
 
-	bg_layers[ layer ].data.bg.scroll_x = scroll_x;
-	bg_layers[ layer ].data.bg.scroll_y = scroll_y;
-	bg_layers[ layer ].data.bg.texture_width = ( float )( width );
-	bg_layers[ layer ].data.bg.texture_height = ( float )( height );
+	bg_layers[ layer ].data.img.scroll_x = scroll_x;
+	bg_layers[ layer ].data.img.scroll_y = scroll_y;
+	bg_layers[ layer ].data.img.texture_width = ( float )( width );
+	bg_layers[ layer ].data.img.texture_height = ( float )( height );
 	const float map_width_pixels = ( float )( map_width * 16 );
 	const float map_height_pixels = ( float )( map_height * 16 );
 	const float xmulti = MAX( map_width_pixels, WINDOW_WIDTH_PIXELS_F );
 	const float ymulti = MAX( map_height_pixels, WINDOW_HEIGHT_PIXELS_F );
 	const float xmulti2 = xmulti / WINDOW_WIDTH_PIXELS_F;
 	const float ymulti2 = ymulti / WINDOW_HEIGHT_PIXELS_F;
-	const float xmulti3 = 1.0f + xmulti2 * bg_layers[ layer ].data.bg.scroll_x;
-	const float ymulti3 = 1.0f + ymulti2 * bg_layers[ layer ].data.bg.scroll_y;
-	bg_layers[ layer ].data.bg.scale_x = xmulti3 * 2.0f;
-	bg_layers[ layer ].data.bg.scale_y = ymulti3 * 2.0f;
-	const float texscalex = WINDOW_WIDTH_PIXELS_F / bg_layers[ layer ].data.bg.texture_width * bg_layers[ layer ].data.bg.scale_x;
-	const float texscaley = WINDOW_HEIGHT_PIXELS_F / bg_layers[ layer ].data.bg.texture_height * bg_layers[ layer ].data.bg.scale_y;
-	
-	bg_layers[ layer ].data.bg.texmodel[ 0 ] = texscalex;
-	bg_layers[ layer ].data.bg.texmodel[ 1 ] = 0.0f;
-	bg_layers[ layer ].data.bg.texmodel[ 2 ] = 0.0f;
-	bg_layers[ layer ].data.bg.texmodel[ 3 ] = 0.0f;
-	bg_layers[ layer ].data.bg.texmodel[ 4 ] = texscaley;
-	bg_layers[ layer ].data.bg.texmodel[ 5 ] = 0.0f;
-	bg_layers[ layer ].data.bg.texmodel[ 6 ] = 0.0f;
-	bg_layers[ layer ].data.bg.texmodel[ 7 ] = 0.0f;
-	bg_layers[ layer ].data.bg.texmodel[ 8 ] = 1.0f;
+	const float xmulti3 = 1.0f + xmulti2 * bg_layers[ layer ].data.img.scroll_x;
+	const float ymulti3 = 1.0f + ymulti2 * bg_layers[ layer ].data.img.scroll_y;
+	bg_layers[ layer ].data.img.scale_x = xmulti3 * 2.0f;
+	bg_layers[ layer ].data.img.scale_y = ymulti3 * 2.0f;
+	const float texscalex = WINDOW_WIDTH_PIXELS_F / bg_layers[ layer ].data.img.texture_width * bg_layers[ layer ].data.img.scale_x;
+	const float texscaley = WINDOW_HEIGHT_PIXELS_F / bg_layers[ layer ].data.img.texture_height * bg_layers[ layer ].data.img.scale_y;
+
+	gfx_layer_t * list = layer_group == LAYER_GROUP_FG ? fg_layers : bg_layers;
+
+	list[ layer ].data.img.texmodel[ 0 ] = texscalex;
+	list[ layer ].data.img.texmodel[ 1 ] = 0.0f;
+	list[ layer ].data.img.texmodel[ 2 ] = 0.0f;
+	list[ layer ].data.img.texmodel[ 3 ] = 0.0f;
+	list[ layer ].data.img.texmodel[ 4 ] = texscaley;
+	list[ layer ].data.img.texmodel[ 5 ] = 0.0f;
+	list[ layer ].data.img.texmodel[ 6 ] = 0.0f;
+	list[ layer ].data.img.texmodel[ 7 ] = 0.0f;
+	list[ layer ].data.img.texmodel[ 8 ] = 1.0f;
 }
 
 void engine_change_texture( const unsigned char * pixels )
@@ -565,7 +541,7 @@ int engine_init( const char * title )
 
 	init_bg_color_renderer();
 	init_rect_renderer();
-	init_bg_layer_renderer();
+	init_img_layer_renderer();
 	init_sprite_renderer();
 	init_tile_renderer();
 	init_block_renderer();
@@ -703,24 +679,15 @@ void engine_render( const struct camera_t * camera )
 	render_bg_color();
 
 	// Render BG layers.
-	for ( size_t i = 0; i < bg_layer_count; ++i )
+	for ( size_t i = 0; i < MAX_GFX_LAYER; ++i )
 	{
 		switch ( bg_layers[ i ].type )
 		{
 			case GFX_LAYER_TYPE_RECT:
 				render_rects( bg_layers[ i ].data.rect.rect, bg_layers[ i ].data.rect.count, camera );
 			break;
-			case GFX_LAYER_TYPE_TILE:
-				render_tiles( bg_layers[ i ].data.tile.tile, bg_layers[ i ].data.tile.count, camera );
-			break;
-			case GFX_LAYER_TYPE_BLOCK:
-				render_blocks( bg_layers[ i ].data.block.block, bg_layers[ i ].data.block.count, camera );
-			break;
-			case GFX_LAYER_TYPE_SPRITE:
-				render_sprites( bg_layers[ i ].data.sprite.sprite, bg_layers[ i ].data.sprite.count, camera );
-			break;
-			case GFX_LAYER_TYPE_BG:
-				render_bg_layer( &bg_layers[ i ].data.bg, camera );
+			case GFX_LAYER_TYPE_IMG:
+				render_bg_layer( &bg_layers[ i ].data.img, camera );
 			break;
 		}
 	}
@@ -731,24 +698,15 @@ void engine_render( const struct camera_t * camera )
 	render_sprites( sprite_layers[ 1 ].sprite, sprite_layers[ 1 ].count, camera );
 
 	// Render FG layers.
-	for ( size_t i = 0; i < fg_layer_count; ++i )
+	for ( size_t i = 0; i < MAX_GFX_LAYER; ++i )
 	{
 		switch ( fg_layers[ i ].type )
 		{
 			case GFX_LAYER_TYPE_RECT:
 				render_rects( fg_layers[ i ].data.rect.rect, fg_layers[ i ].data.rect.count, camera );
 			break;
-			case GFX_LAYER_TYPE_TILE:
-				render_tiles( fg_layers[ i ].data.tile.tile, fg_layers[ i ].data.tile.count, camera );
-			break;
-			case GFX_LAYER_TYPE_BLOCK:
-				render_blocks( fg_layers[ i ].data.block.block, fg_layers[ i ].data.block.count, camera );
-			break;
-			case GFX_LAYER_TYPE_SPRITE:
-				render_sprites( fg_layers[ i ].data.sprite.sprite, fg_layers[ i ].data.sprite.count, camera );
-			break;
-			case GFX_LAYER_TYPE_BG:
-				render_bg_layer( &fg_layers[ i ].data.bg, camera );
+			case GFX_LAYER_TYPE_IMG:
+				render_bg_layer( &fg_layers[ i ].data.img, camera );
 			break;
 		}
 	}
@@ -923,84 +881,87 @@ void engine_set_palettes( unsigned char * colors, size_t count )
 	palette_count = ( float )( count );
 }
 
-void engine_set_rect_h( unsigned int layer, rect_gfx_id_t rect_id, float h )
+void engine_set_rect_h( unsigned int layer_group, unsigned int layer, rect_gfx_id_t rect_id, float h )
 {
-	if ( layer >= fg_layer_count )
+	if ( layer >= MAX_GFX_LAYER )
 	{
 		fprintf( stderr, "Invalid layer index for adding rect: %u\n", layer );
 		exit( 1 );
 	}
 
-	if ( fg_layers[ layer ].type != GFX_LAYER_TYPE_RECT )
+	gfx_layer_t * list = ( layer_group == LAYER_GROUP_BG ) ? bg_layers : fg_layers;
+	if ( list[ layer ].type != GFX_LAYER_TYPE_RECT )
 	{
-		fprintf( stderr, "Invalid layer type for adding rect: %u\n", fg_layers[ layer ].type );
+		fprintf( stderr, "Invalid layer type for adding rect: %u\n", list[ layer ].type );
 		exit( 1 );
 	}
 
-	const unsigned int count = fg_layers[ layer ].data.rect.count;
+	const unsigned int count = list[ layer ].data.rect.count;
 	if ( rect_id >= count )
 	{
 		fprintf( stderr, "Invalid rect ID: %lu\n", rect_id );
 		return;
 	}
 
-	fg_layers[ layer ].data.rect.data[ rect_id ].abspos.h = h;
-	fg_layers[ layer ].data.rect.rect[ rect_id ].rect.h = convert_graphic_h( h );
-	fg_layers[ layer ].data.rect.rect[ rect_id ].rect.y = convert_graphic_y
+	list[ layer ].data.rect.data[ rect_id ].abspos.h = h;
+	list[ layer ].data.rect.rect[ rect_id ].rect.h = convert_graphic_h( h );
+	list[ layer ].data.rect.rect[ rect_id ].rect.y = convert_graphic_y
 	(
-		fg_layers[ layer ].data.rect.rect[ rect_id ].rect.h,
-		fg_layers[ layer ].data.rect.data[ rect_id ].abspos.y
+		list[ layer ].data.rect.rect[ rect_id ].rect.h,
+		list[ layer ].data.rect.data[ rect_id ].abspos.y
 	);
 }
 
-void engine_set_rect_x( unsigned int layer, rect_gfx_id_t rect_id, float x )
+void engine_set_rect_x( unsigned int layer_group, unsigned int layer, rect_gfx_id_t rect_id, float x )
 {
-	if ( layer >= fg_layer_count )
+	if ( layer >= MAX_GFX_LAYER )
 	{
 		fprintf( stderr, "Invalid layer index for adding rect: %u\n", layer );
 		exit( 1 );
 	}
 
-	if ( fg_layers[ layer ].type != GFX_LAYER_TYPE_RECT )
+	gfx_layer_t * list = ( layer_group == LAYER_GROUP_BG ) ? bg_layers : fg_layers;
+	if ( list[ layer ].type != GFX_LAYER_TYPE_RECT )
 	{
-		fprintf( stderr, "Invalid layer type for adding rect: %u\n", fg_layers[ layer ].type );
+		fprintf( stderr, "Invalid layer type for adding rect: %u\n", list[ layer ].type );
 		exit( 1 );
 	}
 
-	const unsigned int count = fg_layers[ layer ].data.rect.count;
+	const unsigned int count = list[ layer ].data.rect.count;
 	if ( rect_id >= count )
 	{
 		fprintf( stderr, "Invalid rect ID: %lu\n", rect_id );
 		return;
 	}
 
-	fg_layers[ layer ].data.rect.data[ rect_id ].abspos.x = x;
-	fg_layers[ layer ].data.rect.rect[ rect_id ].rect.x = convert_graphic_x( fg_layers[ layer ].data.rect.rect[ rect_id ].rect.w, x );
+	list[ layer ].data.rect.data[ rect_id ].abspos.x = x;
+	list[ layer ].data.rect.rect[ rect_id ].rect.x = convert_graphic_x( list[ layer ].data.rect.rect[ rect_id ].rect.w, x );
 }
 
-void engine_set_rect_y( unsigned int layer, rect_gfx_id_t rect_id, float y )
+void engine_set_rect_y( unsigned int layer_group, unsigned int layer, rect_gfx_id_t rect_id, float y )
 {
-	if ( layer >= fg_layer_count )
+	if ( layer >= MAX_GFX_LAYER )
 	{
 		fprintf( stderr, "Invalid layer index for adding rect: %u\n", layer );
 		exit( 1 );
 	}
 
-	if ( fg_layers[ layer ].type != GFX_LAYER_TYPE_RECT )
+	gfx_layer_t * list = ( layer_group == LAYER_GROUP_BG ) ? bg_layers : fg_layers;
+	if ( list[ layer ].type != GFX_LAYER_TYPE_RECT )
 	{
-		fprintf( stderr, "Invalid layer type for adding rect: %u\n", fg_layers[ layer ].type );
+		fprintf( stderr, "Invalid layer type for adding rect: %u\n", list[ layer ].type );
 		exit( 1 );
 	}
 
-	const unsigned int count = fg_layers[ layer ].data.rect.count;
+	const unsigned int count = list[ layer ].data.rect.count;
 	if ( rect_id >= count )
 	{
 		fprintf( stderr, "Invalid rect ID: %lu\n", rect_id );
 		return;
 	}
 
-	fg_layers[ layer ].data.rect.data[ rect_id ].abspos.y = y;
-	fg_layers[ layer ].data.rect.rect[ rect_id ].rect.y = convert_graphic_y( fg_layers[ layer ].data.rect.rect[ rect_id ].rect.h, y );
+	list[ layer ].data.rect.data[ rect_id ].abspos.y = y;
+	list[ layer ].data.rect.rect[ rect_id ].rect.y = convert_graphic_y( list[ layer ].data.rect.rect[ rect_id ].rect.h, y );
 }
 
 void engine_set_sprite_flip_x( unsigned int layer, sprite_id_t sprite_id, unsigned int flip_x )
@@ -1240,7 +1201,7 @@ static GLuint create_shader_program( const char * vertex_shader_src, const char 
 	return program;
 }
 
-static GLuint get_bg_texture_from_id( unsigned int texture_id )
+static GLuint get_img_texture_from_id( unsigned int texture_id )
 {
 	switch ( texture_id )
 	{
@@ -1364,7 +1325,7 @@ static void init_bg_color_renderer()
 	} );
 }
 
-static void init_bg_layer_renderer()
+static void init_img_layer_renderer()
 {
 	const char * vertex_shader_src = "#version 330\n"
 		"layout(location = 0) in vec2 i_position;\n"
@@ -1406,9 +1367,9 @@ static void init_bg_layer_renderer()
 		"	);\n"
 		"}\n";
 	
-	bg_layer_program = create_shader_program( vertex_shader_src, fragment_shader_src );
+	img_layer_program = create_shader_program( vertex_shader_src, fragment_shader_src );
 
-	glUseProgram( bg_layer_program );
+	glUseProgram( img_layer_program );
 
 	float vertices[] = {
 		-1.0f, -1.0f, 0.0f, 1.0f, // Lower left
@@ -1437,32 +1398,32 @@ static void init_bg_layer_renderer()
 	glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, ebo );
 	glBufferData( GL_ELEMENT_ARRAY_BUFFER, sizeof( indices ), indices, GL_STATIC_DRAW );
 
-	bg_layer_u_texture_location = glGetUniformLocation( bg_layer_program, "u_texture" );
-	//glUniform1i( bg_layer_u_texture_location, 5 );
-	GLuint bg_layer_u_palette_texture_location = glGetUniformLocation( bg_layer_program, "u_palette_texture" );
+	img_layer_u_texture_location = glGetUniformLocation( img_layer_program, "u_texture" );
+	//glUniform1i( img_layer_u_texture_location, 5 );
+	GLuint bg_layer_u_palette_texture_location = glGetUniformLocation( img_layer_program, "u_palette_texture" );
 	glUniform1i( bg_layer_u_palette_texture_location, 1 );
-	bg_layer_palette_index_location = glGetUniformLocation( bg_layer_program, "u_palette_index" );
-	glUniform1f( bg_layer_palette_index_location, 0.0f );
+	img_layer_palette_index_location = glGetUniformLocation( img_layer_program, "u_palette_index" );
+	glUniform1f( img_layer_palette_index_location, 0.0f );
 
 	// Set up camera uniform.
-	bg_layer_camera_location = glGetUniformLocation( bg_layer_program, "u_camera" );
-	glUniformMatrix3fv( bg_layer_camera_location, 1, GL_FALSE, ( const GLfloat[] ){
+	img_layer_camera_location = glGetUniformLocation( img_layer_program, "u_camera" );
+	glUniformMatrix3fv( img_layer_camera_location, 1, GL_FALSE, ( const GLfloat[] ){
 		1.0f, 0.0f, 0.0f,
 		0.0f, 1.0f, 0.0f,
 		0.0f, 0.0f, 1.0f
 	} );
 
 	// Set up model uniform.
-	bg_layer_model_location = glGetUniformLocation( bg_layer_program, "u_model" );
-	glUniformMatrix3fv( bg_layer_model_location, 1, GL_FALSE, ( const GLfloat[] ){
+	img_layer_model_location = glGetUniformLocation( img_layer_program, "u_model" );
+	glUniformMatrix3fv( img_layer_model_location, 1, GL_FALSE, ( const GLfloat[] ){
 		1.0f, 0.0f, 0.0f,
 		0.0f, 1.0f, 0.0f,
 		0.0f, 0.0f, 1.0f
 	} );
 
 	// Set up texture model uniform.
-	bg_layer_texmodel_location = glGetUniformLocation( bg_layer_program, "u_texmodel" );
-	glUniformMatrix3fv( bg_layer_texmodel_location, 1, GL_FALSE, ( const GLfloat[] ){
+	img_layer_texmodel_location = glGetUniformLocation( img_layer_program, "u_texmodel" );
+	glUniformMatrix3fv( img_layer_texmodel_location, 1, GL_FALSE, ( const GLfloat[] ){
 		1.0f, 0.0f, 0.0f,
 		0.0f, 1.0f, 0.0f,
 		0.0f, 0.0f, 1.0f
@@ -2326,9 +2287,9 @@ static void render_bg_color()
 	glDrawElements( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0 );
 }
 
-static void render_bg_layer( const bg_graphic_t * bg, const camera_t * camera )
+static void render_bg_layer( const img_graphic_t * bg, const camera_t * camera )
 {
-	glUseProgram( bg_layer_program );
+	glUseProgram( img_layer_program );
 
 	// Update camera.
 	const float camera_mat[ 9 ] =
@@ -2337,10 +2298,10 @@ static void render_bg_layer( const bg_graphic_t * bg, const camera_t * camera )
 		0.0f, 1.0f, ( camera->y * 2.0f / WINDOW_HEIGHT_PIXELS_F ) * bg->scroll_y,
 		0.0f, 0.0f, 1.0f,
 	};
-	glUniformMatrix3fv( bg_layer_camera_location, 1, GL_FALSE, camera_mat );
+	glUniformMatrix3fv( img_layer_camera_location, 1, GL_FALSE, camera_mat );
 
 	// Update palette.
-	glUniform1f( bg_layer_palette_index_location, palette_index );
+	glUniform1f( img_layer_palette_index_location, palette_index );
 
 	const float bgw = bg->scale_x * WINDOW_WIDTH_PIXELS_F;
 	const float bgh = bg->scale_y * WINDOW_HEIGHT_PIXELS_F;
@@ -2365,9 +2326,9 @@ static void render_bg_layer( const bg_graphic_t * bg, const camera_t * camera )
 		0.0f, bg->scale_y, -ypos,
 		0.0f, 0.0f, 1.0f,
 	};
-	glUniformMatrix3fv( bg_layer_model_location, 1, GL_FALSE, model );
-	glUniformMatrix3fv( bg_layer_texmodel_location, 1, GL_FALSE, bg->texmodel );
-	glUniform1i( bg_layer_u_texture_location, get_bg_texture_num_from_id( bg->texture_id ) );
+	glUniformMatrix3fv( img_layer_model_location, 1, GL_FALSE, model );
+	glUniformMatrix3fv( img_layer_texmodel_location, 1, GL_FALSE, bg->texmodel );
+	glUniform1i( img_layer_u_texture_location, get_bg_texture_num_from_id( bg->texture_id ) );
 
 	// Draw graphics.
 	glBindVertexArray( bg_layer_vao );
@@ -2524,6 +2485,5 @@ static void update_viewport()
 	float viewporth = WINDOW_HEIGHT_PIXELS * magnification;
 	float viewportx = ( ( float )( screen_width ) - viewportw ) / 2.0;
 	float viewporty = ( ( float )( screen_height ) - viewporth ) / 2.0;
-	printf( "Viewport: sw=%f, sh=%f, x=%f, y=%f, w=%f, h=%f\n", ( float )( screen_width ), ( float )( screen_height ), viewportx, viewporty, viewportw, viewporth );
 	glViewport( viewportx, viewporty, viewportw, viewporth );
 }
