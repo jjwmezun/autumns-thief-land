@@ -255,7 +255,7 @@ float get_tileset_sprite_y( float y )
 
 float get_tileset_charset_x( float x )
 {
-	return x * 8.0f + 512.0f;
+	return x * 8.0f + 1536.0f;
 };
 
 float get_tileset_charset_y( float y )
