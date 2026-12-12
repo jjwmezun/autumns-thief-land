@@ -1860,6 +1860,7 @@ static void generate_level_layers_from_data( map_t * map, uint32_t * pointer, un
 				*pointer += 4;
 				const float movey = get_float_from_bytes( data.data, *pointer );
 				*pointer += 4;
+				const unsigned int blend_mode = data.data[ ( *pointer )++ ];
 
 				gfx_data_t bg_gfx_data = data_get_background_gfx_data( graphics );
 				unsigned char bgpixels[ bg_gfx_data.width * bg_gfx_data.height ];
@@ -1886,7 +1887,8 @@ static void generate_level_layers_from_data( map_t * map, uint32_t * pointer, un
 					repeat_y,
 					offsetx,
 					offsety,
-					alpha
+					alpha,
+					blend_mode
 				);
 				map_add_layer( map, layer_add_img( layer_group, i, offsetx, offsety, movex, movey, ( float )( bg_gfx_data.width ), ( float )( bg_gfx_data.height ) ) );
 			}

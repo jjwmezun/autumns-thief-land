@@ -76,7 +76,8 @@ void engine_change_img_layer_texture
 	unsigned int repeat_y,
 	float offset_x,
 	float offset_y,
-	float alpha
+	float alpha,
+	unsigned int blend_mode
 );
 void engine_change_texture( const unsigned char * pixels );
 float engine_get_ticks();

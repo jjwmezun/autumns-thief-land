@@ -6,8 +6,33 @@
 #include <SDL.h>
 #include <SDL_opengl.h>
 #include <stdio.h>
-#include "spotlight.h"
 #include "util.h"
+
+#define gen_blend_fshader( blend_func ) \
+	"#version 330\n" \
+	"\n" \
+	"in vec2 o_texcoord;\n" \
+	"\n" \
+	"uniform sampler2D u_texture1;\n" \
+	"uniform sampler2D u_texture2;\n" \
+		blend_func \
+	"void main()\n" \
+	"{\n" \
+	"	vec4 c1 = texture( u_texture1, o_texcoord );\n" \
+	"	vec4 c2 = texture( u_texture2, o_texcoord );\n" \
+	"	vec3 c13 = c1.rgb;\n" \
+	"	vec3 c23 = c2.rgb;\n" \
+	"\n" \
+	"	float c1a = ( 1.0 - c2.a );\n" \
+	"	vec3 c1a3 = vec3( c1a, c1a, c1a );\n" \
+	"	float c2a = c2.a;\n" \
+	"	vec3 c2a3 = vec3( c2a, c2a, c2a );\n" \
+	"\n" \
+	"	vec3 blendout = blend( c1, c2 );\n" \
+	"\n" \
+	"	vec3 result = blendout * c2a3 + c13 * c1a3;\n" \
+	"	gl_FragColor = vec4( result, 1.0 );\n" \
+	"}\n"
 
 #define MAX_RECTS 10000
 #define MAX_SPRITES 1000
@@ -29,6 +54,31 @@
 #define INVENTORY_PT_COUNT_START ( INVENTORY_X + 56.0f )
 
 #define MAX_GFX_LAYERS 16
+
+#define BLEND_MODE_NORMAL 0
+#define BLEND_MODE_LIGHTEN 1
+#define BLEND_MODE_SCREEN 2
+#define BLEND_MODE_DODGE 3
+#define BLEND_MODE_ADDITION 4
+#define BLEND_MODE_DARKEN 5
+#define BLEND_MODE_MULTIPLY 6
+#define BLEND_MODE_BURN 7
+#define BLEND_MODE_LINEAR_BURN 8
+#define BLEND_MODE_OVERLAY 9
+#define BLEND_MODE_SOFT_LIGHT 10
+#define BLEND_MODE_HARD_LIGHT 11
+#define BLEND_MODE_VIVID_LIGHT 12
+#define BLEND_MODE_PIN_LIGHT 13
+#define BLEND_MODE_LINEAR_LIGHT 14
+#define BLEND_MODE_HARD_MIX 15
+#define BLEND_MODE_DIFFERENCE 16
+#define BLEND_MODE_EXCLUDE 17
+#define BLEND_MODE_SUBTRACT 18
+#define BLEND_MODE_GRAIN_EXTRACT 19
+#define BLEND_MODE_GRAIN_MERGE 20
+#define BLEND_MODE_DIVIDE 21
+
+#define BLEND_MODE_COUNT 22
 
 typedef struct rect_data_t
 {
@@ -92,9 +142,9 @@ typedef struct img_graphic_t
 	unsigned int texture_id;
 	unsigned int repeat_x;
 	unsigned int repeat_y;
+	unsigned int blend_mode;
 }
 img_graphic_t;
-
 
 typedef struct block_layer_t
 {
@@ -137,6 +187,15 @@ typedef struct gfx_layer_t
 }
 gfx_layer_t;
 
+typedef struct blend_program_t
+{
+    GLuint program;
+    GLuint vao;
+    GLint texture1_location;
+    GLint texture2_location;
+}
+blend_program_t;
+
 static int compare_blocks( const void * a, const void * b );
 static float convert_graphic_h( float h );
 static float convert_graphic_x( float w, float x );
@@ -152,12 +211,12 @@ static float get_tile_srcx( float srcx );
 static float get_tile_srcy( float srcy );
 static void init_bg_color_renderer();
 static void init_img_layer_renderer();
+static void init_blending_programs();
 static void init_block_renderer();
 static void init_blur();
 static void init_framebuffers();
 static void init_inventory();
 static void init_rect_renderer();
-static void init_spotlight();
 static void init_sprite_renderer();
 static void init_tile_renderer();
 static void render_bg_color();
@@ -165,7 +224,6 @@ static void render_img_layer( const img_graphic_t * bg, const camera_t * camera 
 static void render_blocks( const tile_graphic_t * tiles, uint_fast16_t tiles_count, const camera_t * camera );
 static void render_inventory();
 static void render_rects( const rect_graphic_t * rects, uint_fast16_t rects_count, const camera_t * camera );
-static void render_spotlight();
 static void render_sprites( const sprite_graphic_t * sprites, uint_fast16_t sprites_count, const camera_t * camera );
 static void render_tiles( const tile_graphic_t * tiles, uint_fast16_t tiles_count, const camera_t * camera );
 static void update_screen();
@@ -176,9 +234,9 @@ static unsigned int screen_width;
 static unsigned int screen_height;
 static rect_gfx_id_t rects_count = 0;
 static SDL_Window * window;
-static GLuint fbtextures[ 2 ];
-static GLuint fbo[ 2 ];
-static GLuint rbo[ 2 ];
+static GLuint fbtextures[ 3 ];
+static GLuint fbo[ 3 ];
+static GLuint rbo[ 3 ];
 static GLuint fbprogram;
 static GLuint fbvao;
 static GLuint fb_texture_location;
@@ -219,15 +277,12 @@ static GLuint img_layer_model_location;
 static GLuint img_layer_texmodel_location;
 static GLuint img_layer_u_texture_location;
 static GLuint img_layer_alpha_location;
-static GLuint spotlight_program;
-static GLuint spotlight_vao;
-static GLuint spotlight_texture;
-static GLuint spotlight_texture_index_location;
-static GLuint spotlight_fbtexture_index_location;
 static GLuint blur_program;
 static GLuint blurvao;
 static GLuint blur_texture_location;
 static GLuint blur_zoom_location;
+static blend_program_t blend_programs[ BLEND_MODE_COUNT ];
+static unsigned int current_fbo = 0;
 static tile_graphic_t inventory_tiles[ INVENTORY_TILE_COUNT ];
 static float palette_count = 0.0f;
 static float tile_animation = 0.0f;
@@ -246,6 +301,16 @@ static struct
 	unsigned int jump : 1;
 	unsigned int run : 1;
 } pressed;
+
+static GLuint get_fbo_texture( unsigned int fbo_index )
+{
+	return current_fbo == 0 ? GL_TEXTURE2 : GL_TEXTURE3;
+};
+
+static unsigned int get_fbo_texture_num( unsigned int fbo_index )
+{
+	return current_fbo == 0 ? 2 : 3;
+};
 
 float get_tileset_sprite_x( float x )
 {
@@ -454,7 +519,8 @@ void engine_change_img_layer_texture
 	unsigned int repeat_y,
 	float offset_x,
 	float offset_y,
-	float alpha
+	float alpha,
+	unsigned int blend_mode
 )
 {
 	if ( layer >= MAX_GFX_LAYER )
@@ -486,6 +552,14 @@ void engine_change_img_layer_texture
 	list[ layer ].data.img.repeat_x = repeat_x;
 	list[ layer ].data.img.repeat_y = repeat_y;
 	list[ layer ].data.img.alpha = alpha;
+
+	if ( blend_mode >= BLEND_MODE_COUNT )
+	{
+		fprintf( stderr, "Invalid blend mode: %u\n", blend_mode );
+		return;
+	}
+
+	list[ layer ].data.img.blend_mode = blend_mode;
 
 	float texscalex = 0.0f;
 	float scale_x = 0.0f;
@@ -583,9 +657,9 @@ int engine_init( const char * title )
 	init_sprite_renderer();
 	init_tile_renderer();
 	init_block_renderer();
-	init_spotlight();
 	init_framebuffers();
 	init_inventory();
+	init_blending_programs();
 	init_blur();
 
 	// Don't draw back faces.
@@ -706,7 +780,8 @@ void engine_render( const struct camera_t * camera )
 	glClear( GL_COLOR_BUFFER_BIT );
 
 	// Start rendering to framebuffer.
-	glBindFramebuffer( GL_FRAMEBUFFER, fbo[ 0 ] );
+	current_fbo = 0;
+	glBindFramebuffer( GL_FRAMEBUFFER, fbo[ current_fbo ] );
 	glViewport( 0, 0, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification );
 
 	// Clear the screen.
@@ -749,36 +824,13 @@ void engine_render( const struct camera_t * camera )
 		}
 	}
 
-	// Start rendering 2nd framebuffer.
-	glBindFramebuffer( GL_FRAMEBUFFER, fbo[ 1 ] );
-
-	// Clear the screen.
-	glClear( GL_COLOR_BUFFER_BIT );
-
-	if ( 0 )
-	{
-		// Render spotlight o’er framebuffer texture to main buffer.
-		render_spotlight();
-	}
-	else
-	{
-		// Render framebuffer to main buffer.
-		glClearColor( 0.0f, 0.0f, 0.0f, 1.0f );
-		glClear( GL_COLOR_BUFFER_BIT );
-		glUseProgram( fbprogram );
-		glUniform1i( fb_texture_location, 2 );
-		glActiveTexture( GL_TEXTURE2 );
-		glBindTexture( GL_TEXTURE_2D, fbtextures[ 0 ] );
-		glBindVertexArray( fbvao );
-		glDrawElements( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0 );
-	}
-
 	render_inventory();
-	update_viewport();
 
 	glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+	update_viewport();
 
 	glUseProgram( blur_program );
+	glUniform1i( blur_texture_location, get_fbo_texture_num( current_fbo ) );
 	glBindVertexArray( blurvao );
 	glDrawElements( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0 );
 
@@ -1487,6 +1539,399 @@ static void init_img_layer_renderer()
 	} );
 }
 
+static void init_blending_programs()
+{
+	// Init shaders.
+	const char * vertex_shader =
+		"#version 330\n"
+		"layout(location = 0) in vec2 a_position;\n"
+		"layout(location = 1) in vec2 a_texcoord;\n"
+		"\n"
+		"out vec2 o_texcoord;\n"
+		"\n"
+		"void main()\n"
+		"{\n"
+		"	gl_Position = vec4( a_position, 0.0, 1.0 );\n"
+		"	o_texcoord = a_texcoord;\n"
+		"}\n";
+    const char * normal_fragment_shader = gen_blend_fshader
+    (
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	return c2.rgb;\n"
+        "}\n"
+    );
+    const char * lighten_fragment_shader = gen_blend_fshader
+    (
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	return max( c1.rgb, c2.rgb );\n"
+        "}\n"
+    );
+    const char * screen_fragment_shader = gen_blend_fshader
+    (
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	vec3 one3 = vec3( 1.0, 1.0, 1.0 );\n"
+        "	return one3 - ( one3 - c1.rgb ) * ( one3 - c2.rgb );\n"
+        "}\n"
+    );
+    const char * dodge_fragment_shader = gen_blend_fshader
+    (
+        "float dodge( float c1, float c2 )\n"
+        "{\n"
+        "	// Check that channel = 1.0 to avoid division by zero.\n"
+        "	return c2 == 1.0 ? 1.0 : c1 / ( 1.0 - c2 );\n"
+        "}\n"
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	float blendr = dodge( c1.r, c2.r );\n"
+        "	float blendg = dodge( c1.g, c2.g );\n"
+        "	float blendb = dodge( c1.b, c2.b );\n"
+        "	return vec3( blendr, blendg, blendb );\n"
+        "}\n"
+    );
+    const char * addition_fragment_shader = gen_blend_fshader
+    (
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	return c1.rgb + c2.rgb;\n"
+        "}\n"
+    );
+    const char * darken_fragment_shader =gen_blend_fshader
+    (
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	return min( c1.rgb, c2.rgb );\n"
+        "}\n"
+    );
+    const char * multiply_fragment_shader = gen_blend_fshader
+    (
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	return c1.rgb * c2.rgb;\n"
+        "}\n"
+    );
+    const char * burn_fragment_shader = gen_blend_fshader
+    (
+        "float burn( float c1, float c2 )\n"
+        "{\n"
+        "	return c2 == 1.0 ? 0.0 : 1.0 - ( 1.0 - c1 ) / c2;\n"
+        "}\n"
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	// Check that channel = 1.0 to avoid division by zero.\n"
+        "	float blendr = burn( c1.r, c2.r );\n"
+        "	float blendg = burn( c1.g, c2.g );\n"
+        "	float blendb = burn( c1.b, c2.b );\n"
+        "	return vec3( blendr, blendg, blendb );\n"
+        "}\n"
+    );
+    const char * linear_burn_fragment_shader = gen_blend_fshader
+    (
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	vec3 one3 = vec3( 1.0, 1.0, 1.0 );\n"
+        "	return c1.rgb + c2.rgb - one3;\n"
+        "}\n"
+    );
+    const char * overlay_fragment_shader = gen_blend_fshader
+    (
+        "float multiply( float c1, float c2 )\n"
+        "{\n"
+        "	return 2.0 * c1 * c2;\n"
+        "}\n"
+        "\n"
+        "float screen( float c1, float c2 )\n"
+        "{\n"
+        "	return 1.0 - ( 1.0 - 2.0 * ( c1 - 0.5 ) ) * ( 1.0 - c2 );\n"
+        "}\n"
+        "\n"
+        "float overlay( float c1, float c2 )\n"
+        "{\n"
+        "	return c1 < 0.5\n"
+        "		? multiply( c1, c2 )\n"
+        "		: screen( c1, c2 );\n"
+        "}\n"
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	float blendr = overlay( c1.r, c2.r );\n"
+        "	float blendg = overlay( c1.g, c2.g );\n"
+        "	float blendb = overlay( c1.b, c2.b );\n"
+        "	return vec3( blendr, blendg, blendb );\n"
+        "}\n"
+    );
+    const char * soft_light_fragment_shader = gen_blend_fshader
+    (
+        "float multiply( float c1, float c2 )\n"
+        "{\n"
+        "	return c1 * ( c2 + 0.5 );\n"
+        "}\n"
+        "\n"
+        "float screen( float c1, float c2 )\n"
+        "{\n"
+        "	return 1.0 - ( 1.0 - c1 ) * ( 1.0 - ( c2 - 0.5 ) );\n"
+        "}\n"
+        "\n"
+        "float soft_light( float c1, float c2 )\n"
+        "{\n"
+        "	return c2 < 0.5\n"
+        "		? multiply( c1, c2 )\n"
+        "		: screen( c1, c2 );\n"
+        "}\n"
+        "\n"
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	float blendr = soft_light( c1.r, c2.r );\n"
+        "	float blendg = soft_light( c1.g, c2.g );\n"
+        "	float blendb = soft_light( c1.b, c2.b );\n"
+        "	return vec3( blendr, blendg, blendb );\n"
+        "}\n"
+    );
+
+    const char * hard_light_fragment_shader = gen_blend_fshader
+    (
+        "float multiply( float c1, float c2 )\n"
+        "{\n"
+        "	return 2.0 * c1 * c2;\n"
+        "}\n"
+        "\n"
+        "float screen( float c1, float c2 )\n"
+        "{\n"
+        "	return 1.0 - ( 1.0 - c1 ) * ( 1.0 - 2.0 * ( c2 - 0.5 ) );\n"
+        "}\n"
+        "\n"
+        "float hard_light( float c1, float c2 )\n"
+        "{\n"
+        "	return c2 < 0.5\n"
+        "		? multiply( c1, c2 )\n"
+        "		: screen( c1, c2 );\n"
+        "}\n"
+        "\n"
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	float blendr = hard_light( c1.r, c2.r );\n"
+        "	float blendg = hard_light( c1.g, c2.g );\n"
+        "	float blendb = hard_light( c1.b, c2.b );\n"
+        "	return vec3( blendr, blendg, blendb );\n"
+        "}\n"
+    );
+    const char * vivid_light_fragment_shader = gen_blend_fshader
+    (
+        "float color_burn( float c1, float c2 )\n"
+        "{\n"
+        "	return c2 == 0.0 ? 0.0 : 1.0 - ( 1.0 - c1 ) / c2;\n"
+        "}\n"
+        "\n"
+        "float color_dodge( float c1, float c2 )\n"
+        "{\n"
+        "	return c2 == 1.0 ? 0.0 : c1 / ( 1.0 - c2 );\n"
+        "}\n"
+        "\n"
+        "float vivid_light( float c1, float c2 )\n"
+        "{\n"
+        "	return c2 < 0.5\n"
+        "		? color_burn( c1, c2)\n"
+        "		: color_dodge( c1, c2 );\n"
+        "}\n"
+        "\n"
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	float blendr = vivid_light( c1.r, c2.r );\n"
+        "	float blendg = vivid_light( c1.g, c2.g );\n"
+        "	float blendb = vivid_light( c1.b, c2.b );\n"
+        "	return vec3( blendr, blendg, blendb );\n"
+        "}\n"
+    );
+    const char * pin_light_fragment_shader = gen_blend_fshader
+    (
+        "float darken( float c1, float c2 )\n"
+        "{\n"
+        "	return min( c1, 2.0 * c2 );\n"
+        "}\n"
+        "\n"
+        "float lighten( float c1, float c2 )\n"
+        "{\n"
+        "	return max( c1, 2.0 * ( c2 - 0.5 ) );\n"
+        "}\n"
+        "\n"
+        "float pin_light( float c1, float c2 )\n"
+        "{\n"
+        "	return c2 < 0.5\n"
+        "		? darken( c1, c2)\n"
+        "		: lighten( c1, c2 );\n"
+        "}\n"
+        "\n"
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	float blendr = pin_light( c1.r, c2.r );\n"
+        "	float blendg = pin_light( c1.g, c2.g );\n"
+        "	float blendb = pin_light( c1.b, c2.b );\n"
+        "	return vec3( blendr, blendg, blendb );\n"
+        "}\n"
+    );
+
+    const char * linear_light_fragment_shader = gen_blend_fshader
+    (
+        "float linear_burn( float c1, float c2 )\n"
+        "{\n"
+        "	return c1 + 2.0 * c2 - 1.0;\n"
+        "}\n"
+        "\n"
+        "float linear_dodge( float c1, float c2 )\n"
+        "{\n"
+        "	return c1 + 2.0 * ( c2 - 0.5 );\n"
+        "}\n"
+        "\n"
+        "float linear_light( float c1, float c2 )\n"
+        "{\n"
+        "	return c2 < 0.5\n"
+        "		? linear_burn( c1, c2)\n"
+        "		: linear_dodge( c1, c2 );\n"
+        "}\n"
+        "\n"
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	float blendr = linear_light( c1.r, c2.r );\n"
+        "	float blendg = linear_light( c1.g, c2.g );\n"
+        "	float blendb = linear_light( c1.b, c2.b );\n"
+        "	return vec3( blendr, blendg, blendb );\n"
+        "}\n"
+    );
+    const char * hard_mix_fragment_shader = gen_blend_fshader
+    (
+        "float hard_mix( float c1, float c2 )\n"
+        "{\n"
+        "	return c1 + c2 >= 1.0 ? 1.0 : 0.0;\n"
+        "}\n"
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	float blendr = hard_mix( c1.r, c2.r );\n"
+        "	float blendg = hard_mix( c1.g, c2.g );\n"
+        "	float blendb = hard_mix( c1.b, c2.b );\n"
+        "	return vec3( blendr, blendg, blendb );\n"
+        "}\n"
+    );
+    const char * diff_fragment_shader = gen_blend_fshader
+    (
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	vec3 blend = abs( c1.rgb - c2.rgb );\n"
+        "	return blend;\n"
+        "}\n"
+    );
+    const char * exclude_fragment_shader = gen_blend_fshader
+    (
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	vec3 half3 = vec3( 0.5, 0.5, 0.5 );\n"
+        "	vec3 two3 = vec3( 2.0, 2.0, 2.0 );\n"
+        "	return half3 - two3 * ( c1.rgb - half3 ) * ( c2.rgb - half3 );\n"
+        "}\n"
+    );
+    const char * subtract_fragment_shader = gen_blend_fshader
+    (
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	return c1.rgb - c2.rgb;\n"
+        "}\n"
+    );
+    const char * grain_extract_fragment_shader = gen_blend_fshader
+    (
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	vec3 half3 = vec3( 0.5, 0.5, 0.5 );\n"
+        "	return c1.rgb - c2.rgb + half3;\n"
+        "}\n"
+    );
+    const char * grain_merge_fragment_shader = gen_blend_fshader
+    (
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	vec3 half3 = vec3( 0.5, 0.5, 0.5 );\n"
+        "	return c1.rgb + c2.rgb - half3;\n"
+        "}\n"
+    );
+    const char * divide_fragment_shader = gen_blend_fshader
+    (
+        "float divide( float c1, float c2 )\n"
+        "{\n"
+        "	return c2 == 1.0 ? 0.0 : c1 / c2;\n"
+        "}\n"
+        "\n"
+        "vec3 blend( vec4 c1, vec4 c2 )\n"
+        "{\n"
+        "	// Check that channel = 1.0 to avoid division by zero.\n"
+        "	float blendr = divide( c1.r, c2.r );\n"
+        "	float blendg = divide( c1.g, c2.g );\n"
+        "	float blendb = divide( c1.b, c2.b );\n"
+        "	return vec3( blendr, blendg, blendb );\n"
+        "}\n"
+    );
+
+    const char * blend_fragment_shaders[ BLEND_MODE_COUNT ] = {
+        normal_fragment_shader,
+        lighten_fragment_shader,
+        screen_fragment_shader,
+        dodge_fragment_shader,
+        addition_fragment_shader,
+        darken_fragment_shader,
+        multiply_fragment_shader,
+        burn_fragment_shader,
+        linear_burn_fragment_shader,
+        overlay_fragment_shader,
+        soft_light_fragment_shader,
+        hard_light_fragment_shader,
+        vivid_light_fragment_shader,
+        pin_light_fragment_shader,
+        linear_light_fragment_shader,
+        hard_mix_fragment_shader,
+        diff_fragment_shader,
+        exclude_fragment_shader,
+        subtract_fragment_shader,
+        grain_extract_fragment_shader,
+        grain_merge_fragment_shader,
+        divide_fragment_shader
+    };
+
+	// Init vertex data.
+	float vertices[] = {
+		-1.0f, -1.0f, 0.0f, 0.0f, // Lower left
+		1.0f, -1.0f, 1.0f, 0.0f,  // Lower right
+		1.0f, 1.0f, 1.0f, 1.0f,   // Upper right
+		-1.0f, 1.0f, 0.0f, 1.0f,  // Upper left
+	};
+
+	int indices[] = {
+		0, 1, 3,
+		1, 2, 3
+	};
+
+    for ( int i = 0; i < BLEND_MODE_COUNT; i++ )
+    {
+        blend_programs[i].program = create_shader_program( vertex_shader, blend_fragment_shaders[i] );
+        glUseProgram( blend_programs[ i ].program );
+
+        glGenVertexArrays( 1, &blend_programs[ i ].vao );
+        glBindVertexArray( blend_programs[ i ].vao );
+        GLuint vbo;
+        glGenBuffers( 1, &vbo );
+        glBindBuffer( GL_ARRAY_BUFFER, vbo );
+        glBufferData( GL_ARRAY_BUFFER, sizeof( vertices ), vertices, GL_STATIC_DRAW );
+        glVertexAttribPointer( 0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( float ), 0 );
+        glEnableVertexAttribArray( 0 );
+        glVertexAttribPointer( 1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( float ), ( void * )( 2 * sizeof( float ) ) );
+        glEnableVertexAttribArray( 1 );
+        GLuint ebo;
+        glGenBuffers( 1, &ebo );
+        glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, ebo );
+        glBufferData( GL_ELEMENT_ARRAY_BUFFER, sizeof( indices ), indices, GL_STATIC_DRAW );
+
+        blend_programs[ i ].texture1_location = glGetUniformLocation( blend_programs[ i ].program, "u_texture1" );
+        blend_programs[ i ].texture2_location = glGetUniformLocation( blend_programs[ i ].program, "u_texture2" );
+    }
+}
+
 static void init_block_renderer()
 {
 	const char * vertex_shader_src = "#version 330\n"
@@ -1747,9 +2192,9 @@ static void init_framebuffers()
 	fb_texture_location = glGetUniformLocation( fbprogram, "u_texture" );
 
 	// Init framebuffers, renderbuffers ( for depth testing ) & textures.
-	glGenFramebuffers( 2, fbo );
-	glGenRenderbuffers( 2, rbo );
-	glGenTextures( 2, fbtextures );
+	glGenFramebuffers( 3, fbo );
+	glGenRenderbuffers( 3, rbo );
+	glGenTextures( 3, fbtextures );
 	glBindFramebuffer( GL_FRAMEBUFFER, fbo[ 0 ] );
 	glActiveTexture( GL_TEXTURE2 );
 	glBindTexture( GL_TEXTURE_2D, fbtextures[ 0 ] );
@@ -1773,6 +2218,22 @@ static void init_framebuffers()
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
 	glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbtextures[ 1 ], 0 );
+	/*
+	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 1 ] );
+	glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification );
+	glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, rbo[ 1 ] );
+	*/
+	if( glCheckFramebufferStatus( GL_FRAMEBUFFER ) != GL_FRAMEBUFFER_COMPLETE )
+	{
+		printf( "Error generating framebuffer.\n" );
+	}
+	glBindFramebuffer( GL_FRAMEBUFFER, fbo[ 2 ] );
+	glActiveTexture( GL_TEXTURE4 );
+	glBindTexture( GL_TEXTURE_2D, fbtextures[ 2 ] );
+	glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+	glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbtextures[ 2 ], 0 );
 	/*
 	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 1 ] );
 	glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification );
@@ -2015,81 +2476,6 @@ static void init_rect_renderer()
 	GLuint rect_palette_texture_location = glGetUniformLocation( rect_program, "u_palette_texture" );
 	glUniform1i( rect_palette_texture_location, 1 );
 	rect_palette_index_location = glGetUniformLocation( rect_program, "u_palette_index" );
-}
-
-static void init_spotlight()
-{
-	// Init framebuffer.
-	const char * fb_vertex_shader =
-		"#version 330\n"
-		"layout(location = 0) in vec2 a_position;\n"
-		"layout(location = 1) in vec2 a_texcoord;\n"
-		"\n"
-		"out vec2 o_texcoord;\n"
-		"\n"
-		"void main()\n"
-		"{\n"
-		"	gl_Position = vec4( a_position, 0.0, 1.0 );\n"
-		"	o_texcoord = a_texcoord;\n"
-		"}\n";
-	const char * fb_fragment_shader =
-		"#version 330\n"
-		"\n"
-		"in vec2 o_texcoord;\n"
-		"\n"
-		"uniform sampler2D u_texture;\n"
-		"uniform sampler2D u_fbtexture;\n"
-		"\n"
-		"void main()\n"
-		"{\n"
-		"	float lighting = texture( u_texture, o_texcoord ).r;\n"
-		"	gl_FragColor = vec4( texture( u_fbtexture, o_texcoord ).rgb * vec3( lighting ), 1.0 );\n"
-		"}\n";
-	spotlight_program = create_shader_program( fb_vertex_shader, fb_fragment_shader );
-	glUseProgram( spotlight_program );
-
-	float vertices[] = {
-		-1.0f, -1.0f, 0.0f, 0.0f, // Lower left
-		1.0f, -1.0f, 1.0f, 0.0f,  // Lower right
-		1.0f, 1.0f, 1.0f, 1.0f,   // Upper right
-		-1.0f, 1.0f, 0.0f, 1.0f,  // Upper left
-	};
-
-	int indices[] = {
-		0, 1, 3,
-		1, 2, 3
-	};
-
-	glGenVertexArrays( 1, &spotlight_vao );
-	glBindVertexArray( spotlight_vao );
-	GLuint vbo;
-	glGenBuffers( 1, &vbo );
-	glBindBuffer( GL_ARRAY_BUFFER, vbo );
-	glBufferData( GL_ARRAY_BUFFER, sizeof( vertices ), vertices, GL_STATIC_DRAW );
-	glVertexAttribPointer( 0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( float ), 0 );
-	glEnableVertexAttribArray( 0 );
-	glVertexAttribPointer( 1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( float ), ( void * )( 2 * sizeof( float ) ) );
-	glEnableVertexAttribArray( 1 );
-	GLuint ebo;
-	glGenBuffers( 1, &ebo );
-	glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, ebo );
-	glBufferData( GL_ELEMENT_ARRAY_BUFFER, sizeof( indices ), indices, GL_STATIC_DRAW );
-
-	glActiveTexture( GL_TEXTURE4 );
-	if ( spotlight_texture == 0 )
-	{
-		glGenTextures( 1, &spotlight_texture );
-	}
-	glBindTexture( GL_TEXTURE_2D, spotlight_texture );
-	glTexImage2D( GL_TEXTURE_2D, 0, GL_RED, WINDOW_WIDTH_PIXELS, WINDOW_HEIGHT_PIXELS, 0, GL_RED, GL_UNSIGNED_BYTE, spotlight_pixels );
-	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
-	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
-
-	spotlight_texture_index_location = glGetUniformLocation( spotlight_program, "u_texture" );
-	glUniform1i( spotlight_texture_index_location, 4 );
-	spotlight_fbtexture_index_location = glGetUniformLocation( spotlight_program, "u_fbtexture" );
-	glUniform1i( spotlight_fbtexture_index_location, 2 );
-	glUseProgram( 0 );
 }
 
 static void init_sprite_renderer()
@@ -2346,6 +2732,16 @@ static void render_bg_color()
 
 static void render_img_layer( const img_graphic_t * img, const camera_t * camera )
 {
+	// Start rendering to scratch framebuffer.
+	glBindFramebuffer( GL_FRAMEBUFFER, fbo[ 2 ] );
+	glViewport( 0, 0, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification );
+
+	// Clear the screen.
+	glClearColor( 1.0f, 1.0f, 1.0f, 0.0f );
+	glClear( GL_COLOR_BUFFER_BIT );
+
+
+	// Start rendering image layer.
 	glUseProgram( img_layer_program );
 
 	// Update camera.
@@ -2399,6 +2795,33 @@ static void render_img_layer( const img_graphic_t * img, const camera_t * camera
 	// Draw graphics.
 	glBindVertexArray( img_layer_vao );
 	glDrawElements( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0 );
+
+	
+	// Blend the current framebuffer with the next one.
+
+	// Calculate next fbo based on current.
+	const unsigned int next_fbo = current_fbo == 0 ? 1 : 0;
+
+	// Render blend to next fbo.
+	glBindFramebuffer( GL_FRAMEBUFFER, fbo[ next_fbo ] );
+	glViewport( 0, 0, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification );
+
+	// Clear the screen.
+	glClearColor( 1.0f, 1.0f, 1.0f, 0.0f );
+	glClear( GL_COLOR_BUFFER_BIT );
+
+	const unsigned int blend_mode = img->blend_mode;
+	glUseProgram( blend_programs[ blend_mode ].program );
+
+	// Blend textures are the current fbo ( background ) & the scratch to which we just rendered the image layer ( foreground ).
+	glUniform1i( blend_programs[ blend_mode ].texture1_location, get_fbo_texture_num( current_fbo ) );
+	glUniform1i( blend_programs[ blend_mode ].texture2_location, 4 );
+
+	glBindVertexArray( blend_programs[ blend_mode ].vao );
+	glDrawElements( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0 );
+
+	// Set the next fbo with the blended results as the current fbo for rendering.
+	current_fbo = next_fbo;
 }
 
 static void render_blocks( const tile_graphic_t * tiles, uint_fast16_t tiles_count, const camera_t * camera )
@@ -2455,15 +2878,6 @@ static void render_rects( const rect_graphic_t * rects, uint_fast16_t rects_coun
 	// Draw graphics.
 	glBindVertexArray( rect_vao );
 	glDrawElementsInstanced( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0, rects_count );
-}
-
-static void render_spotlight()
-{
-	glUseProgram( spotlight_program );
-
-	// Draw graphics.
-	glBindVertexArray( spotlight_vao );
-	glDrawElements( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0 );
 }
 
 static void render_sprites( const sprite_graphic_t * sprites, uint_fast16_t sprites_count, const camera_t * camera )
@@ -2537,6 +2951,14 @@ static void update_screen()
 	*/
 	glActiveTexture( GL_TEXTURE3 );
 	glBindTexture( GL_TEXTURE_2D, fbtextures[ 1 ] );
+	glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
+	/*
+	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 1 ] );
+	glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification );
+	glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, rbo[ 1 ] );
+	*/
+	glActiveTexture( GL_TEXTURE4 );
+	glBindTexture( GL_TEXTURE_2D, fbtextures[ 2 ] );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
 	/*
 	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 1 ] );

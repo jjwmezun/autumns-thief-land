@@ -12,7 +12,6 @@ add_executable(AutumnsThiefLand
     src/map.c
     src/player.c
     src/rand.c
-    src/spotlight.c
     src/sprite.c
     src/sprite_system.c
     src/tile.c
