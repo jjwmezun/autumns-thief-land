@@ -15,4 +15,8 @@
 #define DIRX_LEFT  1
 #define DIRX_RIGHT 2
 
+#define DIRY_NONE  0
+#define DIRY_UP    1
+#define DIRY_DOWN  2
+
 #endif // DIR_H

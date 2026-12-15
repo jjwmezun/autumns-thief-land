@@ -1,25 +1,15 @@
 #include "config.h"
 #include "data.h"
-#include "dir.h"
 #include "engine.h"
-#include "inventory.h"
-#include "map.h"
-#include <stdlib.h>
-#include <stdio.h>
 #include "rand.h"
-#include "sprite_system.h"
-#include <string.h>
-#include "tile.h"
+#include "state.h"
+#include <stdio.h>
 
 static unsigned int running = 1;
 static float prev_ticks = 0.0f;
 static float maxdt = 0.0f;
-static float palette_index = 0.0f;
 static float timecounts[ 1000 ] = { 0.0f };
 static size_t timecount_index = 0;
-static float zoom = 1.0f;
-static float bgx = 0.0f;
-static float bgy = 0.0f;
 
 int main()
 {
@@ -37,82 +27,17 @@ int main()
 		return 1;
 	}
 
-	// Init level.
-	sprite_system_t sprite_system = { 0 };
-	level_data_t level_data = data_get_level_data( 2 );
-	map_t map = data_get_map_data( level_data.map_pointers[ 0 ], &sprite_system );
-
-	// Init texture.
-	unsigned char pixels[ 2048 * 2048 ];
-	memset( pixels, 0, 2048 * 2048 );
-	unsigned char * block_gfx_data = data_get_universal_block_gfx_data();
-	for ( size_t y = 0; y < 1024; ++y )
-	{
-		for ( size_t x = 0; x < 1024; ++x )
-		{
-			pixels[ y * 2048 + x ] = block_gfx_data[ y * 1024 + x ] * 32;
-		}
-	}
-	unsigned char * sprite_gfx_data = data_get_sprite_gfx_data();
-	for ( size_t y = 0; y < 1024; ++y )
-	{
-		for ( size_t x = 0; x < 512; ++x )
-		{
-			pixels[ y * 2048 + 1024 + x ] = sprite_gfx_data[ y * 512 + x ] * 32;
-		}
-	}
-	unsigned char * charset_gfx_data = data_get_charset_gfx_data();
-	for ( size_t y = 0; y < 1024; ++y )
-	{
-		for ( size_t x = 0; x < 512; ++x )
-		{
-			pixels[ y * 2048 + 1536 + x ] = charset_gfx_data[ y * 512 + x ] * 32;
-		}
-	}
-	engine_change_texture( pixels );
-
-	// Init palette.
-	const size_t palette_count = data_get_main_palette_count();
-	unsigned char * colors = data_get_main_palette_data();
-	engine_set_palettes( colors, palette_count );
-	free( colors );
-
 	rand_init();
 
 	camera_t camera = { 0.0f, 0.0f, WINDOW_WIDTH_PIXELS_F, WINDOW_HEIGHT_PIXELS_F };
 
-	engine_set_palette_index( map.palette );
+	state_init_title( &camera );
 
 	while ( running )
 	{
 		running = engine_loop();
 
-		sprite_system_update( &sprite_system, &map, &camera );
-
-		//engine_update_bg_layer_offset( -1.0f, -0.5f );
-		for ( size_t i = 0; i < map.layer_count; ++i )
-		{
-			layer_update( &map.layers[ i ] );
-		}
-
-		/*
-		if ( input_pressed_up() )
-		{
-			zoom += 0.1f;
-			engine_set_blur_zoom( zoom );
-		}
-		else if ( input_pressed_down() )
-		{
-			zoom -= 0.1f;
-			if ( zoom < 1.0f )
-			{
-				zoom = 1.0f;
-			}
-			engine_set_blur_zoom( zoom );
-		}*/
-
-		inventory_update();
-		engine_lv_inventory_update( inventory_get_lv_pts_display() );
+		state_update( &camera );
 
 		engine_render( &camera );
 

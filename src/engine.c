@@ -205,6 +205,8 @@ static GLuint get_img_texture_from_id( unsigned int texture_id );
 static unsigned int get_bg_texture_num_from_id( unsigned int texture_id );
 static float get_block_x( float x );
 static float get_block_y( float y );
+static float get_block_srcx( float srcx );
+static float get_block_srcy( float srcy );
 static float get_tile_x( float x );
 static float get_tile_y( float y );
 static float get_tile_srcx( float srcx );
@@ -324,12 +326,12 @@ float get_tileset_sprite_y( float y )
 
 float get_tileset_charset_x( float x )
 {
-	return x * 8.0f + 1536.0f;
+	return x + 192.0f;
 };
 
 float get_tileset_charset_y( float y )
 {
-	return y * 8.0f;
+	return y;
 };
 
 float get_tileset_block_x( float x )
@@ -371,8 +373,8 @@ block_id_t engine_add_block( unsigned int layer, tile_gfx_args_t args )
 	block_layers[ layer ].block[ count ].pos.y = args.y;
 	block_layers[ layer ].block[ count ].pos.x = get_block_x( args.x );
 	block_layers[ layer ].block[ count ].pos.y = get_block_y( args.y );
-	block_layers[ layer ].block[ count ].texpos.x = get_tile_srcx( args.srcx );
-	block_layers[ layer ].block[ count ].texpos.y = get_tile_srcy( args.srcy );
+	block_layers[ layer ].block[ count ].texpos.x = get_block_srcx( args.srcx );
+	block_layers[ layer ].block[ count ].texpos.y = get_block_srcy( args.srcy );
 	block_layers[ layer ].block[ count ].animation = args.animation;
 	block_layers[ layer ].block[ count ].animation_speed = args.animation_speed == 0.0f ? 8.0f : args.animation_speed;
 	block_layers[ layer ].block[ count ].priority = args.priority;
@@ -469,45 +471,41 @@ sprite_id_t engine_add_sprite( unsigned int layer, rect_t pos, rect_t texcoords 
 	return sprite_layers[ layer ].count++;
 }
 
-/*
-tile_id_t engine_add_tile( unsigned int layer, tile_gfx_args_t args )
+tile_id_t engine_add_tile( unsigned int layer_group, unsigned int layer_id, tile_gfx_args_t args )
 {
-	if ( layer >= layer_count )
+	if ( layer_id >= MAX_GFX_LAYER )
 	{
-		fprintf( stderr, "Invalid layer index for adding tile: %u\n", layer );
-		return 1;
+		fprintf( stderr, "Invalid layer index for adding tile: %u\n", layer_id );
+		return 0;
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_TILE )
-	{
-		fprintf( stderr, "Invalid layer type for adding tile: %u\n", layers[ layer ].type );
-		return 1;
-	}
+	gfx_layer_t * list = layer_group == LAYER_GROUP_FG ? fg_layers : bg_layers;
+	gfx_layer_t * layer = &list[ layer_id ];
 
-	const unsigned int count = layers[ layer ].data.tile.count;
+	if ( layer->type != GFX_LAYER_TYPE_TILE )
+	{
+		fprintf( stderr, "Invalid layer type for adding tile: %u\n", layer->type );
+		return 0;
+	}
+	const unsigned int count = layer->data.tile.count;
 	if ( count >= MAX_TILES )
 	{
 		fprintf( stderr, "Maximum number of tiles reached.\n" );
 		return 1;
 	}
-
-	layers[ layer ].data.tile.tile[ count ].pos.x = args.x;
-	layers[ layer ].data.tile.tile[ count ].pos.y = args.y;
-	layers[ layer ].data.tile.tile[ count ].pos.x = get_tile_x( args.x );
-	layers[ layer ].data.tile.tile[ count ].pos.y = get_tile_y( args.y );
-	layers[ layer ].data.tile.tile[ count ].texpos.x = get_tile_srcx( args.srcx );
-	layers[ layer ].data.tile.tile[ count ].texpos.y = get_tile_srcy( args.srcy );
-	layers[ layer ].data.tile.tile[ count ].animation = args.animation;
-	layers[ layer ].data.tile.tile[ count ].animation_speed = args.animation_speed == 0.0f ? 8.0f : args.animation_speed;
-	
-	return layers[ layer ].data.tile.count++;
+	layer->data.tile.tile[ count ].pos.x = get_tile_x( args.x );
+	layer->data.tile.tile[ count ].pos.y = get_tile_y( args.y );
+	layer->data.tile.tile[ count ].texpos.x = get_tile_srcx( args.srcx );
+	layer->data.tile.tile[ count ].texpos.y = get_tile_srcy( args.srcy );
+	layer->data.tile.tile[ count ].animation = args.animation;
+	layer->data.tile.tile[ count ].animation_speed = args.animation_speed == 0.0f ? 8.0f : args.animation_speed;
+	return layer->data.tile.count++;
 }
-	*/
 
 void engine_change_img_layer_texture
 (
 	unsigned int layer_group,
-	unsigned int layer,
+	unsigned int layer_id,
 	const unsigned char * pixels,
 	size_t width,
 	size_t height,
@@ -523,35 +521,43 @@ void engine_change_img_layer_texture
 	unsigned int blend_mode
 )
 {
-	if ( layer >= MAX_GFX_LAYER )
+	if ( layer_id >= MAX_GFX_LAYER )
 	{
-		fprintf( stderr, "Invalid layer index for changing background texture: %u\n", layer );
+		fprintf( stderr, "Invalid layer index for changing image texture: %u\n", layer_id );
 		return;
 	}
 
 	gfx_layer_t * list = layer_group == LAYER_GROUP_FG ? fg_layers : bg_layers;
+	gfx_layer_t * layer = &list[ layer_id ];
 
-	glActiveTexture( get_img_texture_from_id( list[ layer ].data.img.texture_id ) );
-	if ( list[ layer ].data.img.texture == 0 )
+	if ( layer->type != GFX_LAYER_TYPE_IMG )
 	{
-		glGenTextures( 1, &list[ layer ].data.img.texture );
+		fprintf( stderr, "Invalid layer type for changing image texture: %u\n", layer->type );
+		return;
 	}
-	glBindTexture( GL_TEXTURE_2D, list[ layer ].data.img.texture );
+
+	glActiveTexture( get_img_texture_from_id( layer->data.img.texture_id ) );
+	if ( layer->data.img.texture == 0 )
+	{
+		// TODO: This is not destroyed, so this leads to a memory leak.
+		glGenTextures( 1, &layer->data.img.texture );
+	}
+	glBindTexture( GL_TEXTURE_2D, layer->data.img.texture );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RED, width, height, 0, GL_RED, GL_UNSIGNED_BYTE, pixels );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
 
 	glUseProgram( img_layer_program );
 
-	list[ layer ].data.img.offset_x = offset_x;
-	list[ layer ].data.img.offset_y = offset_y;
-	list[ layer ].data.img.scroll_x = scroll_x;
-	list[ layer ].data.img.scroll_y = scroll_y;
-	list[ layer ].data.img.texture_width = ( float )( width );
-	list[ layer ].data.img.texture_height = ( float )( height );
-	list[ layer ].data.img.repeat_x = repeat_x;
-	list[ layer ].data.img.repeat_y = repeat_y;
-	list[ layer ].data.img.alpha = alpha;
+	layer->data.img.offset_x = offset_x;
+	layer->data.img.offset_y = offset_y;
+	layer->data.img.scroll_x = scroll_x;
+	layer->data.img.scroll_y = scroll_y;
+	layer->data.img.texture_width = ( float )( width );
+	layer->data.img.texture_height = ( float )( height );
+	layer->data.img.repeat_x = repeat_x;
+	layer->data.img.repeat_y = repeat_y;
+	layer->data.img.alpha = alpha;
 
 	if ( blend_mode >= BLEND_MODE_COUNT )
 	{
@@ -559,7 +565,7 @@ void engine_change_img_layer_texture
 		return;
 	}
 
-	list[ layer ].data.img.blend_mode = blend_mode;
+	layer->data.img.blend_mode = blend_mode;
 
 	float texscalex = 0.0f;
 	float scale_x = 0.0f;
@@ -568,13 +574,13 @@ void engine_change_img_layer_texture
 		const float map_width_pixels = ( float )( map_width * 16 );
 		const float xmulti = MAX( map_width_pixels, WINDOW_WIDTH_PIXELS_F );
 		const float xmulti2 = xmulti / WINDOW_WIDTH_PIXELS_F;
-		const float xmulti3 = 1.0f + xmulti2 * list[ layer ].data.img.scroll_x;
+		const float xmulti3 = 1.0f + xmulti2 * layer->data.img.scroll_x;
 		scale_x = xmulti3 * 2.0f;
-		texscalex = WINDOW_WIDTH_PIXELS_F / list[ layer ].data.img.texture_width * scale_x;
+		texscalex = WINDOW_WIDTH_PIXELS_F / layer->data.img.texture_width * scale_x;
 	}
 	else
 	{
-		scale_x = list[ layer ].data.img.texture_width / WINDOW_WIDTH_PIXELS_F;
+		scale_x = layer->data.img.texture_width / WINDOW_WIDTH_PIXELS_F;
 		texscalex = 1.0f;
 	}
 
@@ -585,27 +591,27 @@ void engine_change_img_layer_texture
 		const float map_height_pixels = ( float )( map_height * 16 );
 		const float ymulti = MAX( map_height_pixels, WINDOW_HEIGHT_PIXELS_F );
 		const float ymulti2 = ymulti / WINDOW_HEIGHT_PIXELS_F;
-		const float ymulti3 = 1.0f + ymulti2 * list[ layer ].data.img.scroll_y;
+		const float ymulti3 = 1.0f + ymulti2 * layer->data.img.scroll_y;
 		scale_y = ymulti3 * 2.0f;
-		texscaley = WINDOW_HEIGHT_PIXELS_F / list[ layer ].data.img.texture_height * scale_y;
+		texscaley = WINDOW_HEIGHT_PIXELS_F / layer->data.img.texture_height * scale_y;
 	}
 	else
 	{
-		scale_y = list[ layer ].data.img.texture_height / WINDOW_HEIGHT_PIXELS_F;
+		scale_y = layer->data.img.texture_height / WINDOW_HEIGHT_PIXELS_F;
 		texscaley = 1.0f;
 	}
 
-	list[ layer ].data.img.scale_x = scale_x;
-	list[ layer ].data.img.scale_y = scale_y;
-	list[ layer ].data.img.texmodel[ 0 ] = texscalex;
-	list[ layer ].data.img.texmodel[ 1 ] = 0.0f;
-	list[ layer ].data.img.texmodel[ 2 ] = 0.0f;
-	list[ layer ].data.img.texmodel[ 3 ] = 0.0f;
-	list[ layer ].data.img.texmodel[ 4 ] = texscaley;
-	list[ layer ].data.img.texmodel[ 5 ] = 0.0f;
-	list[ layer ].data.img.texmodel[ 6 ] = 0.0f;
-	list[ layer ].data.img.texmodel[ 7 ] = 0.0f;
-	list[ layer ].data.img.texmodel[ 8 ] = 1.0f;
+	layer->data.img.scale_x = scale_x;
+	layer->data.img.scale_y = scale_y;
+	layer->data.img.texmodel[ 0 ] = texscalex;
+	layer->data.img.texmodel[ 1 ] = 0.0f;
+	layer->data.img.texmodel[ 2 ] = 0.0f;
+	layer->data.img.texmodel[ 3 ] = 0.0f;
+	layer->data.img.texmodel[ 4 ] = texscaley;
+	layer->data.img.texmodel[ 5 ] = 0.0f;
+	layer->data.img.texmodel[ 6 ] = 0.0f;
+	layer->data.img.texmodel[ 7 ] = 0.0f;
+	layer->data.img.texmodel[ 8 ] = 1.0f;
 }
 
 void engine_change_texture( const unsigned char * pixels )
@@ -619,6 +625,15 @@ void engine_change_texture( const unsigned char * pixels )
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RED, 2048, 2048, 0, GL_RED, GL_UNSIGNED_BYTE, pixels );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+}
+
+void engine_clear_gfx()
+{
+	memset( bg_layers, 0, sizeof( bg_layers ) );
+	memset( fg_layers, 0, sizeof( fg_layers ) );
+	memset( block_layers, 0, sizeof( block_layers ) );
+	memset( sprite_layers, 0, sizeof( sprite_layers ) );
+	last_bg_texture = 0;
 }
 
 float engine_get_ticks()
@@ -820,6 +835,9 @@ void engine_render( const struct camera_t * camera )
 			break;
 			case GFX_LAYER_TYPE_IMG:
 				render_img_layer( &fg_layers[ i ].data.img, camera );
+			break;
+			case GFX_LAYER_TYPE_TILE:
+				render_tiles( fg_layers[ i ].data.tile.tile, fg_layers[ i ].data.tile.count, camera );
 			break;
 		}
 	}
@@ -1171,32 +1189,31 @@ void engine_set_sprite_y( unsigned int layer, sprite_id_t sprite_id, float y )
 	sprite_layers[ layer ].sprite[ sprite_id ].rect.y = convert_graphic_y( sprite_layers[ layer ].sprite[ sprite_id ].rect.h, y );
 }
 
-/*
-void engine_set_tile_y( unsigned int layer, tile_id_t id, float y )
+void engine_set_tile_y( unsigned int layer_group, unsigned int layer_id, tile_id_t id, float y )
 {
-	if ( layer >= layer_count )
+	if ( layer_id >= MAX_GFX_LAYER )
 	{
-		fprintf( stderr, "Invalid layer ID: %u\n", layer );
+		fprintf( stderr, "Invalid layer index for adding tile: %u\n", layer_id );
 		return;
 	}
 
-	if ( layers[ layer ].type != GFX_LAYER_TYPE_TILE )
+	gfx_layer_t * list = layer_group == LAYER_GROUP_FG ? fg_layers : bg_layers;
+	gfx_layer_t * layer = &list[ layer_id ];
+
+	if ( layer->type != GFX_LAYER_TYPE_TILE )
 	{
-		fprintf( stderr, "Layer is not a tile layer: %u\n", layer );
+		fprintf( stderr, "Invalid layer type for adding tile: %u\n", layer->type );
 		return;
 	}
-
-	const tile_id_t count = layers[ layer ].data.tile.count;
+	const unsigned int count = layer->data.tile.count;
 	if ( id >= count )
 	{
 		fprintf( stderr, "Invalid tile ID: %lu\n", id );
 		return;
 	}
 
-	//layers[ layer ].data.tile.tile[ id ].pos.y = y;
-	layers[ layer ].data.tile.tile[ id ].pos.y = convert_graphic_y( 8.0f, y );
+	layer->data.tile.tile[ id ].pos.y = get_tile_y( y );
 }
-	*/
 
 void engine_sleep( uint16_t ms )
 {
@@ -1346,6 +1363,16 @@ static float get_block_y( float y )
 	return convert_graphic_y( BLOCK_HEIGHT, y );
 }
 
+static float get_block_srcx( float srcx )
+{
+	return ( srcx * 16.0f ) / 2048.0f;
+}
+
+static float get_block_srcy( float srcy )
+{
+	return ( srcy * 16.0f ) / 2048.0f;
+}
+
 static float get_tile_x( float x )
 {
 	return convert_graphic_x( TILE_WIDTH, x );
@@ -1358,12 +1385,12 @@ static float get_tile_y( float y )
 
 static float get_tile_srcx( float srcx )
 {
-	return srcx / 2048.0f;
+	return ( srcx * 8.0f ) / 2048.0f;
 }
 
 static float get_tile_srcy( float srcy )
 {
-	return srcy / 2048.0f;
+	return ( srcy * 8.0f ) / 2048.0f;
 }
 
 static void init_bg_color_renderer()
@@ -2258,8 +2285,8 @@ static void init_inventory()
 		{
 			inventory_tiles[ i ].pos.x = get_tile_x( x );
 			inventory_tiles[ i ].pos.y = get_tile_y( y );
-			inventory_tiles[ i ].texpos.x = get_tile_srcx( 59.0f * 8.0f );
-			inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f * 8.0f );
+			inventory_tiles[ i ].texpos.x = get_tile_srcx( 59.0f );
+			inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f );
 			++i;
 		}
 	}
@@ -2267,29 +2294,29 @@ static void init_inventory()
 	// Top left corner.
 	inventory_tiles[ i ].pos.x = get_tile_x( INVENTORY_X );
 	inventory_tiles[ i ].pos.y = get_tile_y( INVENTORY_Y );
-	inventory_tiles[ i ].texpos.x = get_tile_srcx( 55.0f * 8.0f );
-	inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f * 8.0f );
+	inventory_tiles[ i ].texpos.x = get_tile_srcx( 55.0f );
+	inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f );
 	++i;
 
 	// Top right corner.
 	inventory_tiles[ i ].pos.x = get_tile_x( INVENTORY_RIGHT - 8.0f );
 	inventory_tiles[ i ].pos.y = get_tile_y( INVENTORY_Y );
-	inventory_tiles[ i ].texpos.x = get_tile_srcx( 57.0f * 8.0f );
-	inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f * 8.0f );
+	inventory_tiles[ i ].texpos.x = get_tile_srcx( 57.0f );
+	inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f );
 	++i;
 
 	// Bottom left corner.
 	inventory_tiles[ i ].pos.x = get_tile_x( INVENTORY_X );
 	inventory_tiles[ i ].pos.y = get_tile_y( INVENTORY_BOTTOM - 8.0f );
-	inventory_tiles[ i ].texpos.x = get_tile_srcx( 61.0f * 8.0f );
-	inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f * 8.0f );
+	inventory_tiles[ i ].texpos.x = get_tile_srcx( 61.0f );
+	inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f );
 	++i;
 
 	// Bottom right corner.
 	inventory_tiles[ i ].pos.x = get_tile_x( INVENTORY_RIGHT - 8.0f );
 	inventory_tiles[ i ].pos.y = get_tile_y( INVENTORY_BOTTOM - 8.0f );
-	inventory_tiles[ i ].texpos.x = get_tile_srcx( 63.0f * 8.0f );
-	inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f * 8.0f );
+	inventory_tiles[ i ].texpos.x = get_tile_srcx( 63.0f );
+	inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f );
 	++i;
 
 	// Top edge tiles.
@@ -2297,8 +2324,8 @@ static void init_inventory()
 	{
 		inventory_tiles[ i ].pos.x = get_tile_x( x );
 		inventory_tiles[ i ].pos.y = get_tile_y( INVENTORY_Y );
-		inventory_tiles[ i ].texpos.x = get_tile_srcx( 56.0f * 8.0f );
-		inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f * 8.0f );
+		inventory_tiles[ i ].texpos.x = get_tile_srcx( 56.0f );
+		inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f );
 		++i;
 	}
 
@@ -2307,8 +2334,8 @@ static void init_inventory()
 	{
 		inventory_tiles[ i ].pos.x = get_tile_x( x );
 		inventory_tiles[ i ].pos.y = get_tile_y( INVENTORY_BOTTOM - 8.0f );
-		inventory_tiles[ i ].texpos.x = get_tile_srcx( 62.0f * 8.0f );
-		inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f * 8.0f );
+		inventory_tiles[ i ].texpos.x = get_tile_srcx( 62.0f );
+		inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f );
 		++i;
 	}
 
@@ -2317,8 +2344,8 @@ static void init_inventory()
 	{
 		inventory_tiles[ i ].pos.x = get_tile_x( INVENTORY_X );
 		inventory_tiles[ i ].pos.y = get_tile_y( y );
-		inventory_tiles[ i ].texpos.x = get_tile_srcx( 58.0f * 8.0f );
-		inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f * 8.0f );
+		inventory_tiles[ i ].texpos.x = get_tile_srcx( 58.0f );
+		inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f );
 		++i;
 	}
 
@@ -2327,16 +2354,16 @@ static void init_inventory()
 	{
 		inventory_tiles[ i ].pos.x = get_tile_x( INVENTORY_RIGHT - 8.0f );
 		inventory_tiles[ i ].pos.y = get_tile_y( y );
-		inventory_tiles[ i ].texpos.x = get_tile_srcx( 60.0f * 8.0f );
-		inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f * 8.0f );
+		inventory_tiles[ i ].texpos.x = get_tile_srcx( 60.0f );
+		inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f );
 		++i;
 	}
 
 	// HP icon.
 	inventory_tiles[ i ].pos.x = get_tile_x( INVENTORY_X + 8.0f );
 	inventory_tiles[ i ].pos.y = get_tile_y( INVENTORY_Y + 8.0f );
-	inventory_tiles[ i ].texpos.x = get_tile_srcx( 54.0f * 8.0f );
-	inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f * 8.0f );
+	inventory_tiles[ i ].texpos.x = get_tile_srcx( 54.0f );
+	inventory_tiles[ i ].texpos.y = get_tile_srcy( 7.0f );
 	++i;
 
 	// HP %

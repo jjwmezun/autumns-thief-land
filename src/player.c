@@ -1,4 +1,5 @@
 #include "config.h"
+#include "event.h"
 #include "inventory.h"
 #include <math.h>
 #include "player.h"
@@ -148,6 +149,12 @@ void player_update( map_t * map, sprite_t * sprite, camera_t * camera )
 				sprite->vx *= -0.25f;
 			}
 		}
+	}
+
+	// Fail if player falls below the map.
+	if ( sprite->y - sprite->h > map->height * 16.0f )
+	{
+		event_set_failure();
 	}
 
 	// Handle money collision.

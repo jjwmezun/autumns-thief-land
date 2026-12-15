@@ -6,6 +6,7 @@ add_executable(AutumnsThiefLand
     src/camera.c
     src/data.c
     src/engine.c
+    src/event.c
     src/inventory.c
     src/layer.c
     src/main.c
@@ -14,6 +15,7 @@ add_executable(AutumnsThiefLand
     src/rand.c
     src/sprite.c
     src/sprite_system.c
+    src/state.c
     src/tile.c
 )
 set_property(TARGET AutumnsThiefLand PROPERTY C_STANDARD 23)

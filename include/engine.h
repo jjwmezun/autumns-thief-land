@@ -60,11 +60,11 @@ block_id_t engine_add_block( unsigned int layer, tile_gfx_args_t args );
 void engine_init_layer( unsigned int layer_group, unsigned int layer, unsigned int type );
 rect_gfx_id_t engine_add_rect( unsigned int layer, rect_t rect, unsigned int color, float alpha );
 sprite_id_t engine_add_sprite( unsigned int layer, rect_t pos, rect_t texcoords );
-//tile_id_t engine_add_tile( unsigned int layer, tile_gfx_args_t args );
+tile_id_t engine_add_tile( unsigned int layer_group, unsigned int layer_id, tile_gfx_args_t args );
 void engine_change_img_layer_texture
 (
 	unsigned int layer_group,
-	unsigned int layer,
+	unsigned int layer_id,
 	const unsigned char * pixels,
 	size_t width,
 	size_t height,
@@ -80,6 +80,7 @@ void engine_change_img_layer_texture
 	unsigned int blend_mode
 );
 void engine_change_texture( const unsigned char * pixels );
+void engine_clear_gfx();
 float engine_get_ticks();
 int engine_init( const char * title );
 void engine_lv_inventory_update( uint_fast32_t pts );
@@ -100,7 +101,7 @@ void engine_set_sprite_src_x( unsigned int layer, sprite_id_t sprite_id, float x
 void engine_set_sprite_h( unsigned int layer, sprite_id_t sprite_id, float h );
 void engine_set_sprite_x( unsigned int layer, sprite_id_t sprite_id, float x );
 void engine_set_sprite_y( unsigned int layer, sprite_id_t sprite_id, float y );
-//void engine_set_tile_y( unsigned int layer, tile_id_t id, float y );
+void engine_set_tile_y( unsigned int layer_group, unsigned int layer_id, tile_id_t id, float y );
 void engine_sleep( uint16_t ms );
 void engine_update_img_layer_offset( unsigned int layer_group, unsigned int layer, float x, float y );
 unsigned int input_pressed_down();

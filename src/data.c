@@ -259,8 +259,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 									( tile_gfx_args_t ) {
 										.x = 16.0f * ( float )( xi ),
 										.y = 16.0f * ( float )( yi ),
-										.srcx = get_tileset_block_x( 1.0f ),
-										.srcy = get_tileset_block_y( 0.0f ),
+										.srcx = 1.0f,
+										.srcy = 0.0f,
 										.animation = 5.0f,
 										.priority = 0.5f
 									}
@@ -353,8 +353,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 0.0f ),
-								.srcy = get_tileset_block_y( 3.0f )
+								.srcx = 0.0f,
+								.srcy = 3.0f
 							}
 						);
 						engine_add_block
@@ -363,8 +363,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + width - 1 ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 2.0f ),
-								.srcy = get_tileset_block_y( 3.0f )
+								.srcx = 2.0f,
+								.srcy = 3.0f
 							}
 						);
 						engine_add_block
@@ -373,8 +373,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y + height - 1 ),
-								.srcx = get_tileset_block_x( 6.0f ),
-								.srcy = get_tileset_block_y( 3.0f )
+								.srcx = 6.0f,
+								.srcy = 3.0f
 							}
 						);
 						engine_add_block
@@ -383,8 +383,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + width - 1 ),
 								.y = 16.0f * ( float )( y + height - 1 ),
-								.srcx = get_tileset_block_x( 8.0f ),
-								.srcy = get_tileset_block_y( 3.0f )
+								.srcx = 8.0f,
+								.srcy = 3.0f
 							}
 						);
 
@@ -396,8 +396,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( xi ),
 									.y = 16.0f * ( float )( y ),
-									.srcx = get_tileset_block_x( 1.0f ),
-									.srcy = get_tileset_block_y( 3.0f )
+									.srcx = 1.0f,
+									.srcy = 3.0f
 								}
 							);
 							engine_add_block
@@ -406,8 +406,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( xi ),
 									.y = 16.0f * ( float )( y + height - 1 ),
-									.srcx = get_tileset_block_x( 7.0f ),
-									.srcy = get_tileset_block_y( 3.0f )
+									.srcx = 7.0f,
+									.srcy = 3.0f
 								}
 							);
 						}
@@ -435,8 +435,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( x ),
 									.y = 16.0f * ( float )( yi ),
-									.srcx = get_tileset_block_x( 11.0f ),
-									.srcy = get_tileset_block_y( 2.0f )
+									.srcx = 11.0f,
+									.srcy = 2.0f
 								}
 							);
 						}
@@ -469,8 +469,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 										( tile_gfx_args_t ) {
 											.x = 16.0f * ( float )( xi ),
 											.y = 16.0f * ( float )( yi ),
-											.srcx = get_tileset_block_x( 32.0f ),
-											.srcy = get_tileset_block_y( 0.0f )
+											.srcx = 32.0f,
+											.srcy = 0.0f
 										}
 									);
 								}
@@ -482,8 +482,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 										( tile_gfx_args_t ) {
 											.x = 16.0f * ( float )( xi ),
 											.y = 16.0f * ( float )( yi ),
-											.srcx = get_tileset_block_x( 32.0f ),
-											.srcy = get_tileset_block_y( 1.0f )
+											.srcx = 32.0f,
+											.srcy = 1.0f
 										}
 									);
 								}
@@ -567,7 +567,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 										.x = 16.0f * ( float )( xi ),
 										.y = 16.0f * ( float )( y ),
 										.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
-										.srcy = get_tileset_block_y( 4.0f ),
+										.srcy = 4.0f,
 										.priority = 0.5f
 									}
 								);
@@ -581,7 +581,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 										.x = 16.0f * ( float )( xi ),
 										.y = 16.0f * ( float )( y + 1 ),
 										.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
-										.srcy = get_tileset_block_y( 5.0f ),
+										.srcy = 5.0f,
 										.priority = 0.5f
 									}
 								);
@@ -592,7 +592,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 										.x = 16.0f * ( float )( xi ),
 										.y = 16.0f * ( float )( y + 1 ),
 										.srcx = get_tileset_block_x( xi % 2 == 0 ? 5.0f : 6.0f ),
-										.srcy = get_tileset_block_y( 8.0f ),
+										.srcy = 8.0f,
 										.priority = 0.25f
 									}
 								);
@@ -606,7 +606,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 										.x = 16.0f * ( float )( xi ),
 										.y = 16.0f * ( float )( y + 2 ),
 										.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
-										.srcy = get_tileset_block_y( 6.0f ),
+										.srcy = 6.0f,
 										.priority = 0.25f
 									}
 								);
@@ -620,7 +620,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 										.x = 16.0f * ( float )( xi ),
 										.y = 16.0f * ( float )( y + 3 ),
 										.srcx = get_tileset_block_x( xi % 2 == 0 ? 3.0f : 4.0f ),
-										.srcy = get_tileset_block_y( 7.0f ),
+										.srcy = 7.0f,
 										.priority = 0.25f
 									}
 								);
@@ -659,7 +659,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( x ),
 									.y = 16.0f * ( float )( yi ),
-									.srcx = get_tileset_block_x( 0.0f ),
+									.srcx = 0.0f,
 									.srcy = get_tileset_block_y( yi % 2 == 0 ? 6.0f : 7.0f )
 								}
 							);
@@ -669,7 +669,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( x + 1 ),
 									.y = 16.0f * ( float )( yi ),
-									.srcx = get_tileset_block_x( 1.0f ),
+									.srcx = 1.0f,
 									.srcy = get_tileset_block_y( yi % 2 == 0 ? 6.0f : 7.0f )
 								}
 							);
@@ -680,7 +680,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 									.x = 16.0f * ( float )( x + 2 ),
 									.y = 16.0f * ( float )( yi ),
 									.srcx = get_tileset_block_x( yi % 2 == 0 ? 4.0f : 3.0f ),
-									.srcy = get_tileset_block_y( 6.0f )
+									.srcy = 6.0f
 								}
 							);
 							engine_add_block
@@ -689,7 +689,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( x + 3 ),
 									.y = 16.0f * ( float )( yi ),
-									.srcx = get_tileset_block_x( 2.0f ),
+									.srcx = 2.0f,
 									.srcy = get_tileset_block_y( yi % 2 == 0 ? 14.0f : 13.0f )
 								}
 							);
@@ -723,8 +723,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y + 3 ),
-								.srcx = get_tileset_block_x( 0.0f ),
-								.srcy = get_tileset_block_y( 6.0f )
+								.srcx = 0.0f,
+								.srcy = 6.0f
 							}
 						);
 						engine_add_block
@@ -733,8 +733,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 1 ),
 								.y = 16.0f * ( float )( y + 3 ),
-								.srcx = get_tileset_block_x( 1.0f ),
-								.srcy = get_tileset_block_y( 6.0f )
+								.srcx = 1.0f,
+								.srcy = 6.0f
 							}
 						);
 
@@ -744,8 +744,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 3.0f ),
-								.srcy = get_tileset_block_y( 4.0f )
+								.srcx = 3.0f,
+								.srcy = 4.0f
 							}
 						);
 						engine_add_block
@@ -754,8 +754,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y + 1 ),
-								.srcx = get_tileset_block_x( 3.0f ),
-								.srcy = get_tileset_block_y( 5.0f )
+								.srcx = 3.0f,
+								.srcy = 5.0f
 							}
 						);
 						engine_add_block
@@ -764,8 +764,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y + 2 ),
-								.srcx = get_tileset_block_x( 3.0f ),
-								.srcy = get_tileset_block_y( 6.0f )
+								.srcx = 3.0f,
+								.srcy = 6.0f
 							}
 						);
 						engine_add_block
@@ -774,8 +774,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y + 3 ),
-								.srcx = get_tileset_block_x( 3.0f ),
-								.srcy = get_tileset_block_y( 7.0f )
+								.srcx = 3.0f,
+								.srcy = 7.0f
 							}
 						);
 						engine_add_block
@@ -784,8 +784,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 1 ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 4.0f ),
-								.srcy = get_tileset_block_y( 4.0f )
+								.srcx = 4.0f,
+								.srcy = 4.0f
 							}
 						);
 						engine_add_block
@@ -794,8 +794,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 1 ),
 								.y = 16.0f * ( float )( y + 1 ),
-								.srcx = get_tileset_block_x( 4.0f ),
-								.srcy = get_tileset_block_y( 5.0f )
+								.srcx = 4.0f,
+								.srcy = 5.0f
 							}
 						);
 						engine_add_block
@@ -804,8 +804,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 1 ),
 								.y = 16.0f * ( float )( y + 2 ),
-								.srcx = get_tileset_block_x( 4.0f ),
-								.srcy = get_tileset_block_y( 6.0f )
+								.srcx = 4.0f,
+								.srcy = 6.0f
 							}
 						);
 						engine_add_block
@@ -814,8 +814,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 1 ),
 								.y = 16.0f * ( float )( y + 3 ),
-								.srcx = get_tileset_block_x( 1.0f ),
-								.srcy = get_tileset_block_y( 10.0f )
+								.srcx = 1.0f,
+								.srcy = 10.0f
 							}
 						);
 						engine_add_block
@@ -824,8 +824,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 2 ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 3.0f ),
-								.srcy = get_tileset_block_y( 8.0f )
+								.srcx = 3.0f,
+								.srcy = 8.0f
 							}
 						);
 						engine_add_block
@@ -834,8 +834,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 2 ),
 								.y = 16.0f * ( float )( y + 1 ),
-								.srcx = get_tileset_block_x( 3.0f ),
-								.srcy = get_tileset_block_y( 9.0f )
+								.srcx = 3.0f,
+								.srcy = 9.0f
 							}
 						);
 						engine_add_block
@@ -844,8 +844,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 3 ),
 								.y = 16.0f * ( float )( y + 1 ),
-								.srcx = get_tileset_block_x( 4.0f ),
-								.srcy = get_tileset_block_y( 9.0f )
+								.srcx = 4.0f,
+								.srcy = 9.0f
 							}
 						);
 						engine_add_block
@@ -854,8 +854,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 2 ),
 								.y = 16.0f * ( float )( y + 2 ),
-								.srcx = get_tileset_block_x( 3.0f ),
-								.srcy = get_tileset_block_y( 6.0f )
+								.srcx = 3.0f,
+								.srcy = 6.0f
 							}
 						);
 						engine_add_block
@@ -864,8 +864,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 2 ),
 								.y = 16.0f * ( float )( y + 3 ),
-								.srcx = get_tileset_block_x( 4.0f ),
-								.srcy = get_tileset_block_y( 6.0f )
+								.srcx = 4.0f,
+								.srcy = 6.0f
 							}
 						);
 						engine_add_block
@@ -874,8 +874,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 3 ),
 								.y = 16.0f * ( float )( y + 2 ),
-								.srcx = get_tileset_block_x( 2.0f ),
-								.srcy = get_tileset_block_y( 13.0f )
+								.srcx = 2.0f,
+								.srcy = 13.0f
 							}
 						);
 						engine_add_block
@@ -884,8 +884,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 3 ),
 								.y = 16.0f * ( float )( y + 3 ),
-								.srcx = get_tileset_block_x( 2.0f ),
-								.srcy = get_tileset_block_y( 14.0f )
+								.srcx = 2.0f,
+								.srcy = 14.0f
 							}
 						);
 					}
@@ -917,8 +917,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 0.0f ),
-								.srcy = get_tileset_block_y( 4.0f )
+								.srcx = 0.0f,
+								.srcy = 4.0f
 							}
 						);
 						engine_add_block
@@ -927,8 +927,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 1 ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 1.0f ),
-								.srcy = get_tileset_block_y( 4.0f )
+								.srcx = 1.0f,
+								.srcy = 4.0f
 							}
 						);
 						engine_add_block
@@ -937,8 +937,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 2 ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 3.0f ),
-								.srcy = get_tileset_block_y( 4.0f )
+								.srcx = 3.0f,
+								.srcy = 4.0f
 							}
 						);
 						engine_add_block
@@ -947,8 +947,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 3 ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 4.0f ),
-								.srcy = get_tileset_block_y( 4.0f )
+								.srcx = 4.0f,
+								.srcy = 4.0f
 							}
 						);
 						engine_add_block
@@ -957,8 +957,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y + 1 ),
-								.srcx = get_tileset_block_x( 0.0f ),
-								.srcy = get_tileset_block_y( 5.0f )
+								.srcx = 0.0f,
+								.srcy = 5.0f
 							}
 						);
 						engine_add_block
@@ -967,8 +967,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 1 ),
 								.y = 16.0f * ( float )( y + 1 ),
-								.srcx = get_tileset_block_x( 1.0f ),
-								.srcy = get_tileset_block_y( 5.0f )
+								.srcx = 1.0f,
+								.srcy = 5.0f
 							}
 						);
 						engine_add_block
@@ -977,8 +977,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 2 ),
 								.y = 16.0f * ( float )( y + 1 ),
-								.srcx = get_tileset_block_x( 3.0f ),
-								.srcy = get_tileset_block_y( 5.0f )
+								.srcx = 3.0f,
+								.srcy = 5.0f
 							}
 						);
 						engine_add_block
@@ -987,8 +987,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 3 ),
 								.y = 16.0f * ( float )( y + 1 ),
-								.srcx = get_tileset_block_x( 4.0f ),
-								.srcy = get_tileset_block_y( 5.0f )
+								.srcx = 4.0f,
+								.srcy = 5.0f
 							}
 						);
 						engine_add_block
@@ -997,8 +997,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y + 2 ),
-								.srcx = get_tileset_block_x( 0.0f ),
-								.srcy = get_tileset_block_y( 6.0f )
+								.srcx = 0.0f,
+								.srcy = 6.0f
 							}
 						);
 						engine_add_block
@@ -1007,8 +1007,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 1 ),
 								.y = 16.0f * ( float )( y + 2 ),
-								.srcx = get_tileset_block_x( 1.0f ),
-								.srcy = get_tileset_block_y( 6.0f )
+								.srcx = 1.0f,
+								.srcy = 6.0f
 							}
 						);
 						engine_add_block
@@ -1017,8 +1017,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 2 ),
 								.y = 16.0f * ( float )( y + 2 ),
-								.srcx = get_tileset_block_x( 4.0f ),
-								.srcy = get_tileset_block_y( 6.0f )
+								.srcx = 4.0f,
+								.srcy = 6.0f
 							}
 						);
 						engine_add_block
@@ -1027,8 +1027,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 3 ),
 								.y = 16.0f * ( float )( y + 2 ),
-								.srcx = get_tileset_block_x( 3.0f ),
-								.srcy = get_tileset_block_y( 6.0f )
+								.srcx = 3.0f,
+								.srcy = 6.0f
 							}
 						);
 						engine_add_block
@@ -1037,8 +1037,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y + 3 ),
-								.srcx = get_tileset_block_x( 0.0f ),
-								.srcy = get_tileset_block_y( 7.0f )
+								.srcx = 0.0f,
+								.srcy = 7.0f
 							}
 						);
 						engine_add_block
@@ -1047,8 +1047,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 1 ),
 								.y = 16.0f * ( float )( y + 3 ),
-								.srcx = get_tileset_block_x( 1.0f ),
-								.srcy = get_tileset_block_y( 7.0f )
+								.srcx = 1.0f,
+								.srcy = 7.0f
 							}
 						);
 						engine_add_block
@@ -1057,8 +1057,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 2 ),
 								.y = 16.0f * ( float )( y + 3 ),
-								.srcx = get_tileset_block_x( 4.0f ),
-								.srcy = get_tileset_block_y( 6.0f )
+								.srcx = 4.0f,
+								.srcy = 6.0f
 							}
 						);
 						engine_add_block
@@ -1067,8 +1067,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 3 ),
 								.y = 16.0f * ( float )( y + 3 ),
-								.srcx = get_tileset_block_x( 2.0f ),
-								.srcy = get_tileset_block_y( 7.0f )
+								.srcx = 2.0f,
+								.srcy = 7.0f
 							}
 						);
 					}
@@ -1280,8 +1280,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 16.0f ),
-								.srcy = get_tileset_block_y( 4.0f )
+								.srcx = 16.0f,
+								.srcy = 4.0f
 							}
 						);
 						engine_add_block
@@ -1290,8 +1290,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y + 1 ),
-								.srcx = get_tileset_block_x( 16.0f ),
-								.srcy = get_tileset_block_y( 5.0f )
+								.srcx = 16.0f,
+								.srcy = 5.0f
 							}
 						);
 						engine_add_block
@@ -1300,8 +1300,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + w - 1 ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 18.0f ),
-								.srcy = get_tileset_block_y( 4.0f )
+								.srcx = 18.0f,
+								.srcy = 4.0f
 							}
 						);
 						engine_add_block
@@ -1310,8 +1310,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + w - 1 ),
 								.y = 16.0f * ( float )( y + 1 ),
-								.srcx = get_tileset_block_x( 18.0f ),
-								.srcy = get_tileset_block_y( 5.0f )
+								.srcx = 18.0f,
+								.srcy = 5.0f
 							}
 						);
 
@@ -1321,8 +1321,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y + h - 1 ),
-								.srcx = get_tileset_block_x( 16.0f ),
-								.srcy = get_tileset_block_y( 7.0f )
+								.srcx = 16.0f,
+								.srcy = 7.0f
 							}
 						);
 
@@ -1332,8 +1332,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + w - 1 ),
 								.y = 16.0f * ( float )( y + h - 1 ),
-								.srcx = get_tileset_block_x( 18.0f ),
-								.srcy = get_tileset_block_y( 7.0f )
+								.srcx = 18.0f,
+								.srcy = 7.0f
 							}
 						);
 
@@ -1345,8 +1345,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( xi ),
 									.y = 16.0f * ( float )( y ),
-									.srcx = get_tileset_block_x( 17.0f ),
-									.srcy = get_tileset_block_y( 4.0f )
+									.srcx = 17.0f,
+									.srcy = 4.0f
 								}
 							);
 							engine_add_block
@@ -1355,8 +1355,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( xi ),
 									.y = 16.0f * ( float )( y + 1 ),
-									.srcx = get_tileset_block_x( 17.0f ),
-									.srcy = get_tileset_block_y( 5.0f )
+									.srcx = 17.0f,
+									.srcy = 5.0f
 								}
 							);
 							engine_add_block
@@ -1365,8 +1365,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( xi ),
 									.y = 16.0f * ( float )( y + h - 1 ),
-									.srcx = get_tileset_block_x( 17.0f ),
-									.srcy = get_tileset_block_y( 7.0f )
+									.srcx = 17.0f,
+									.srcy = 7.0f
 								}
 							);
 						}
@@ -1379,8 +1379,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( x ),
 									.y = 16.0f * ( float )( yi ),
-									.srcx = get_tileset_block_x( 16.0f ),
-									.srcy = get_tileset_block_y( 6.0f )
+									.srcx = 16.0f,
+									.srcy = 6.0f
 								}
 							);
 							engine_add_block
@@ -1389,8 +1389,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( x + w - 1 ),
 									.y = 16.0f * ( float )( yi ),
-									.srcx = get_tileset_block_x( 18.0f ),
-									.srcy = get_tileset_block_y( 6.0f )
+									.srcx = 18.0f,
+									.srcy = 6.0f
 								}
 							);
 
@@ -1402,8 +1402,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 									( tile_gfx_args_t ) {
 										.x = 16.0f * ( float )( xi ),
 										.y = 16.0f * ( float )( yi ),
-										.srcx = get_tileset_block_x( 17.0f ),
-										.srcy = get_tileset_block_y( 6.0f )
+										.srcx = 17.0f,
+										.srcy = 6.0f
 									}
 								);
 							}
@@ -1436,8 +1436,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( x ),
 									.y = 16.0f * ( float )( y ),
-									.srcx = get_tileset_block_x( 16.0f ),
-									.srcy = get_tileset_block_y( 8.0f )
+									.srcx = 16.0f,
+									.srcy = 8.0f
 								}
 							);
 							for ( int16_t xi = x + 1; xi < x + w - 1; ++xi )
@@ -1448,8 +1448,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 									( tile_gfx_args_t ) {
 										.x = 16.0f * ( float )( xi ),
 										.y = 16.0f * ( float )( y ),
-										.srcx = get_tileset_block_x( 17.0f ),
-										.srcy = get_tileset_block_y( 8.0f )
+										.srcx = 17.0f,
+										.srcy = 8.0f
 									}
 								);
 							}
@@ -1459,8 +1459,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( x + w - 1 ),
 									.y = 16.0f * ( float )( y ),
-									.srcx = get_tileset_block_x( 18.0f ),
-									.srcy = get_tileset_block_y( 8.0f )
+									.srcx = 18.0f,
+									.srcy = 8.0f
 								}
 							);
 						}
@@ -1472,8 +1472,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( x ),
 									.y = 16.0f * ( float )( y ),
-									.srcx = get_tileset_block_x( 16.0f ),
-									.srcy = get_tileset_block_y( 11.0f )
+									.srcx = 16.0f,
+									.srcy = 11.0f
 								}
 							);
 							engine_add_block
@@ -1482,8 +1482,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( x + w - 1 ),
 									.y = 16.0f * ( float )( y ),
-									.srcx = get_tileset_block_x( 18.0f ),
-									.srcy = get_tileset_block_y( 11.0f )
+									.srcx = 18.0f,
+									.srcy = 11.0f
 								}
 							);
 							engine_add_block
@@ -1492,8 +1492,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( x ),
 									.y = 16.0f * ( float )( y + h - 1 ),
-									.srcx = get_tileset_block_x( 16.0f ),
-									.srcy = get_tileset_block_y( 13.0f )
+									.srcx = 16.0f,
+									.srcy = 13.0f
 								}
 							);
 							engine_add_block
@@ -1502,8 +1502,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( x + w - 1 ),
 									.y = 16.0f * ( float )( y + h - 1 ),
-									.srcx = get_tileset_block_x( 18.0f ),
-									.srcy = get_tileset_block_y( 13.0f )
+									.srcx = 18.0f,
+									.srcy = 13.0f
 								}
 							);
 
@@ -1515,8 +1515,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 									( tile_gfx_args_t ) {
 										.x = 16.0f * ( float )( xi ),
 										.y = 16.0f * ( float )( y ),
-										.srcx = get_tileset_block_x( 17.0f ),
-										.srcy = get_tileset_block_y( 11.0f )
+										.srcx = 17.0f,
+										.srcy = 11.0f
 									}
 								);
 								engine_add_block
@@ -1525,8 +1525,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 									( tile_gfx_args_t ) {
 										.x = 16.0f * ( float )( xi ),
 										.y = 16.0f * ( float )( y + h - 1 ),
-										.srcx = get_tileset_block_x( 17.0f ),
-										.srcy = get_tileset_block_y( 13.0f )
+										.srcx = 17.0f,
+										.srcy = 13.0f
 									}
 								);
 							}
@@ -1539,8 +1539,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 									( tile_gfx_args_t ) {
 										.x = 16.0f * ( float )( x ),
 										.y = 16.0f * ( float )( yi ),
-										.srcx = get_tileset_block_x( 16.0f ),
-										.srcy = get_tileset_block_y( 12.0f )
+										.srcx = 16.0f,
+										.srcy = 12.0f
 									}
 								);
 								engine_add_block
@@ -1549,8 +1549,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 									( tile_gfx_args_t ) {
 										.x = 16.0f * ( float )( x + w - 1 ),
 										.y = 16.0f * ( float )( yi ),
-										.srcx = get_tileset_block_x( 18.0f ),
-										.srcy = get_tileset_block_y( 12.0f )
+										.srcx = 18.0f,
+										.srcy = 12.0f
 									}
 								);
 
@@ -1562,8 +1562,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 										( tile_gfx_args_t ) {
 											.x = 16.0f * ( float )( xi ),
 											.y = 16.0f * ( float )( yi ),
-											.srcx = get_tileset_block_x( 17.0f ),
-											.srcy = get_tileset_block_y( 12.0f )
+											.srcx = 17.0f,
+											.srcy = 12.0f
 										}
 									);
 								}
@@ -1587,8 +1587,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 23.0f ),
-								.srcy = get_tileset_block_y( 4.0f )
+								.srcx = 23.0f,
+								.srcy = 4.0f
 							}
 						);
 					}
@@ -1610,8 +1610,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								( tile_gfx_args_t ) {
 									.x = 16.0f * ( float )( x ),
 									.y = 16.0f * ( float )( yi ),
-									.srcx = get_tileset_block_x( 22.0f ),
-									.srcy = get_tileset_block_y( 5.0f )
+									.srcx = 22.0f,
+									.srcy = 5.0f
 								}
 							);
 						}
@@ -1631,8 +1631,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 22.0f ),
-								.srcy = get_tileset_block_y( 6.0f )
+								.srcx = 22.0f,
+								.srcy = 6.0f
 							}
 						);
 
@@ -1642,8 +1642,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 							( tile_gfx_args_t ) {
 								.x = 16.0f * ( float )( x + 1 ),
 								.y = 16.0f * ( float )( y ),
-								.srcx = get_tileset_block_x( 23.0f ),
-								.srcy = get_tileset_block_y( 6.0f )
+								.srcx = 23.0f,
+								.srcy = 6.0f
 							}
 						);
 					}
