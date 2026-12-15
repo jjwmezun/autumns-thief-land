@@ -1,14 +1,22 @@
 #include "camera.h"
-#include "sprite.h"
 
-void camera_follow_sprite( camera_t * camera, const struct sprite_t * sprite, const map_t * map )
+void camera_follow_sprite
+(
+    camera_t * camera,
+    float sx,
+    float sy,
+    float sw,
+    float sh,
+    float mw,
+    float mh
+)
 {
     // If camera goes past 3/4 o’ the screen to the right, move it to follow the player.
-	const float xdiff = ( sprite->x + sprite->w ) - ( camera->x + camera->w * 0.75f );
+	const float xdiff = ( sx + sw ) - ( camera->x + camera->w * 0.75f );
 	if ( xdiff > 0.0f )
 	{
 		camera->x += xdiff;
-        const float xdiff2 = ( camera->x + camera->w ) - map->width * 16.0f;
+        const float xdiff2 = ( camera->x + camera->w ) - mw * 16.0f;
         if ( xdiff2 > 0.0f )
         {
             camera->x -= xdiff2;
@@ -17,7 +25,7 @@ void camera_follow_sprite( camera_t * camera, const struct sprite_t * sprite, co
     // If the camera goes past 1/4 o’ the screen to the left, move it to follow the player.
     else
     {
-        const float xdiff = ( sprite->x ) - ( camera->x + camera->w * 0.25f );
+        const float xdiff = ( sx ) - ( camera->x + camera->w * 0.25f );
         if ( xdiff < 0.0f )
         {
             camera->x += xdiff;
@@ -29,11 +37,11 @@ void camera_follow_sprite( camera_t * camera, const struct sprite_t * sprite, co
     }
 
     // If camera goes past 3/4 o’ the screen to the bottom, move it to follow the player.
-    const float ydiff = ( sprite->y ) - ( camera->y + camera->h * 0.75f );
+    const float ydiff = ( sy ) - ( camera->y + camera->h * 0.75f );
     if ( ydiff > 0.0f )
     {
         camera->y += ydiff;
-        const float ydiff2 = ( camera->y + camera->h ) - map->height * 16.0f;
+        const float ydiff2 = ( camera->y + camera->h ) - mh * 16.0f;
         if ( ydiff2 > 0.0f )
         {
             camera->y -= ydiff2;
@@ -42,7 +50,7 @@ void camera_follow_sprite( camera_t * camera, const struct sprite_t * sprite, co
     // If the camera goes past 1/4 o’ the screen to the top, move it to follow the player.
     else
     {
-        const float ydiff = ( sprite->y + sprite->h ) - ( camera->y + camera->h * 0.25f );
+        const float ydiff = ( sy + sh ) - ( camera->y + camera->h * 0.25f );
         if ( ydiff < 0.0f )
         {
             camera->y += ydiff;

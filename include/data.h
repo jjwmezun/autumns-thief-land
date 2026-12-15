@@ -6,6 +6,7 @@
 
 #include "config.h"
 #include "map.h"
+#include "ow.h"
 #include "sprite_system.h"
 
 typedef struct data_t
@@ -56,10 +57,14 @@ gfx_data_t data_get_background_gfx_data( unsigned int n );
 unsigned char * data_get_charset_gfx_data();
 
 // Returns dynamic memory that must be freed by caller.
+unsigned char * data_get_overworld_gfx_data();
+
+// Returns dynamic memory that must be freed by caller.
 unsigned char * data_get_tileset_block_gfx_data( unsigned int n );
 
 level_data_t data_get_level_data( unsigned int n );
 void data_get_map_data( uint32_t pointer, map_t * map, sprite_system_t * sprite_system );
+void data_get_overworld( ow_t * ow );
 
 // Returns dynamic memory that must be freed by caller.
 unsigned char * data_get_universal_block_gfx_data();

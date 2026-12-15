@@ -1,8 +1,6 @@
 #ifndef CAMERA_H
 #define CAMERA_H
 
-#include "map.h"
-
 typedef struct camera_t
 {
     float x;
@@ -11,8 +9,15 @@ typedef struct camera_t
     float h;
 } camera_t;
 
-struct sprite_t;
-
-void camera_follow_sprite( camera_t * camera, const struct sprite_t * sprite, const map_t * map );
+void camera_follow_sprite
+(
+    camera_t * camera,
+    float sx,
+    float sy,
+    float sw,
+    float sh,
+    float mw,
+    float mh
+);
 
 #endif // CAMERA_H

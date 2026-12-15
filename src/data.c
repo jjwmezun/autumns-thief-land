@@ -187,6 +187,13 @@ level_data_t data_get_level_data( unsigned int n )
 #define OBJECT_TYPE_SPRITE_PLAYER 0
 #define OBJECT_TYPE_SPRITE_APPLE  1
 
+#define OW_OBJ_TYPE_GRASS      0
+#define OW_OBJ_TYPE_GRASS_TOP  1
+#define OW_OBJ_TYPE_GRASS_LEFT 2
+
+#define OW_OBJ_TYPE_SPRITE_PLAYER  0
+#define OW_OBJ_TYPE_SPRITE_LV_TILE 1
+
 color_t data_get_main_palette_color( unsigned int palette, unsigned int color )
 {
 	const size_t palette_count = data_get_main_palette_count();
@@ -1753,6 +1760,109 @@ void data_get_map_data( uint32_t pointer, map_t * map, sprite_system_t * sprite_
 	generate_level_layers_from_data( map, &pointer, LAYER_GROUP_FG );
 }
 
+void data_get_overworld( ow_t * ow )
+{
+	const size_t toc_entry = 2
+		+ ( data_get_main_palette_count() * 4 )
+		+ ( data_get_overworld_palette_count() * 4 )
+		+ 28
+		+ ( LEVEL_COUNT * 8 )
+		+ 4;
+	uint32_t ow_pointer = get_uint32_from_bytes( data.data, toc_entry ) - 1;
+	uint8_t map_count = data.data[ ow_pointer++ ];
+	printf( "Overworld map count: %u\n", map_count );
+
+	for ( size_t i = 0; i < map_count; ++i )
+	{
+		uint8_t map_id = data.data[ ow_pointer++ ];
+		ow->map.width = get_uint16_from_bytes( data.data, ow_pointer );
+		ow_pointer += 2;
+		ow->map.height = get_uint16_from_bytes( data.data, ow_pointer );
+		ow_pointer += 2;
+		printf( "Overworld map id: %u, width: %u, height: %u\n", map_id, ow->map.width, ow->map.height );
+
+		// Load OW blocks.
+		while ( true )
+		{
+			const uint16_t object_type = get_uint16_from_bytes( data.data, ow_pointer );
+			ow_pointer += 2;
+			if ( object_type == 0xFFFF )
+			{
+				break;
+			}
+
+			switch ( object_type )
+			{
+				case OW_OBJ_TYPE_GRASS:
+				{
+					const uint16_t id = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint16_t x = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint16_t y = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint8_t width = data.data[ ow_pointer++ ];
+					const uint8_t height = data.data[ ow_pointer++ ];
+					printf( "Overworld grass with id %u at x: %u, y: %u, width: %u, height: %u\n", id, x, y, width, height );
+
+					engine_add_block
+					(
+						0,
+						( tile_gfx_args_t ) {
+							.x = 16.0f * ( float )( x ),
+							.y = 16.0f * ( float )( y ),
+							.srcx = 1.0f,
+							.srcy = 0.0f
+						}
+					);
+				}
+				break;
+				default:
+				{
+					fprintf( stderr, "Unknown block object type: %u for overworld map\n", object_type );
+					exit( 1 );
+				}
+				break;
+			}
+		}
+
+		// Load OW sprites.
+		while ( true )
+		{
+			const uint16_t object_type = get_uint16_from_bytes( data.data, ow_pointer );
+			ow_pointer += 2;
+			if ( object_type == 0xFFFF )
+			{
+				break;
+			}
+
+			switch ( object_type )
+			{
+				case OW_OBJ_TYPE_SPRITE_PLAYER:
+				{
+					const uint16_t id = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint16_t x = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint16_t y = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					printf( "Overworld player sprite with id %u at x: %u, y: %u\n", id, x, y );
+
+					ow->player.x = ( float )( x ) * 16.0f;
+					ow->player.y = ( float )( y ) * 16.0f;
+				}
+				break;
+				default:
+				{
+					fprintf( stderr, "Unknown sprite object type: %u for overworld map\n", object_type );
+					exit( 1 );
+				}
+				break;
+			}
+		}
+	}
+}
+
 // Returns dynamic memory that must be freed by caller.
 unsigned char * data_get_charset_gfx_data()
 {
@@ -1762,6 +1872,16 @@ unsigned char * data_get_charset_gfx_data()
 		+ 8;
 	const uint32_t pointer = get_uint32_from_bytes( data.data, after_palette_pointers );
 	return data_get_gfx_data( pointer, 512, 1024 );
+}
+
+unsigned char * data_get_overworld_gfx_data()
+{
+	const size_t after_palette_pointers = 2
+		+ ( data_get_main_palette_count() * 4 )
+		+ ( data_get_overworld_palette_count() * 4 )
+		+ 12;
+	const uint32_t pointer = get_uint32_from_bytes( data.data, after_palette_pointers );
+	return data_get_gfx_data( pointer, 1024, 1024 );
 }
 
 // Returns dynamic memory that must be freed by caller.

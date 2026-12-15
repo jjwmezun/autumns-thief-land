@@ -3,6 +3,7 @@
 #include "dir.h"
 #include "engine.h"
 #include <GL/glew.h>
+#include "layer.h"
 #include <SDL.h>
 #include <SDL_opengl.h>
 #include <stdio.h>

@@ -178,7 +178,16 @@ void player_update( map_t * map, sprite_t * sprite, camera_t * camera )
 		map_clear_tile( map, collision.x, collision.y );
 	}
 
-	camera_follow_sprite( camera, sprite, map );
+	camera_follow_sprite
+	(
+		camera,
+		sprite->x,
+		sprite->y,
+		sprite->w,
+		sprite->h,
+		map->width,
+		map->height
+	);
 
 	// Update graphics.
 	engine_set_sprite_src_h( sprite->gfx_layer, sprite->graphics, sprite->h );

@@ -3,10 +3,12 @@
 
 #include "camera.h"
 #include "map.h"
+#include "ow.h"
 #include "sprite_system.h"
 
-#define STATE_TITLE 0
-#define STATE_LEVEL 1
+#define STATE_TITLE     0
+#define STATE_LEVEL     1
+#define STATE_OVERWORLD 2
 
 typedef struct lv_state_t
 {
@@ -35,12 +37,12 @@ typedef struct state_t
     union {
         lv_state_t level;
         title_state_t title;
+        ow_t overworld;
     }
     data;
 } state_t;
 
 #endif // STATE_H
 
-void state_init_lv( camera_t * camera );
 void state_init_title( camera_t * camera );
 void state_update( camera_t * camera );

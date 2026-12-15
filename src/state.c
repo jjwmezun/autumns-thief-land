@@ -19,10 +19,93 @@ static unsigned int state_trans = STATE_TRANS_NORMAL;
 static float zoom = 1.0f;
 static unsigned int next_state = STATE_TITLE;
 
+static void state_init_lv( camera_t * camera );
+static void state_init_ow( camera_t * camera );
 static void state_update_lv( camera_t * camera );
+static void state_update_ow( camera_t * camera );
 static void state_update_title( camera_t * camera );
 
-void state_init_lv( camera_t * camera )
+void state_update( camera_t * camera )
+{
+    switch ( state_trans )
+    {
+        // Update current state in normal transition.
+        case STATE_TRANS_NORMAL:
+        {
+            switch ( global_state.type )
+            {
+                case STATE_TITLE:
+                    state_update_title( camera );
+                break;
+                case STATE_LEVEL:
+                    state_update_lv( camera );
+                break;
+                case STATE_OVERWORLD:
+                    state_update_ow( camera );
+                break;
+            }
+        }
+        break;
+        case STATE_TRANS_OUT:
+            // Blur out as transitioning out.
+			zoom += ZOOM_SPEED;
+			engine_set_blur_zoom( zoom );
+
+            // When blur has completed…
+            if ( zoom >= 12.0f )
+            {
+                // Set to blur out.
+                state_trans = STATE_TRANS_IN;
+
+                // Reset gfx & state.
+                engine_clear_gfx();
+                switch ( global_state.type )
+                {
+                    case STATE_LEVEL:
+                        map_free( &global_state.data.level.map );
+                    break;
+                }
+                memset( &global_state, 0, sizeof( global_state ) );
+
+                // Init next state.
+                switch ( next_state )
+                {
+                    case STATE_TITLE:
+                        state_init_title( camera );
+                    break;
+                    case STATE_LEVEL:
+                        state_init_lv( camera );
+                    break;
+                    case STATE_OVERWORLD:
+                        state_init_ow( camera );
+                    break;
+                }
+
+                global_state.type = next_state;
+            }
+        break;
+        case STATE_TRANS_IN:
+            // Blur in as transitioning in.
+            zoom -= ZOOM_SPEED;
+
+            // Clamp zoom to minimum value.
+            if ( zoom <= 1.0f )
+            {
+                zoom = 1.0f;
+            }
+
+            engine_set_blur_zoom( zoom );
+
+            // When done blurring in, switch to normal transition state.
+            if ( zoom <= 1.0f )
+            {
+                state_trans = STATE_TRANS_NORMAL;
+            }
+        break;
+    }
+}
+
+static void state_init_lv( camera_t * camera )
 {
     event_reset();
 
@@ -68,6 +151,49 @@ void state_init_lv( camera_t * camera )
 	engine_set_palettes( colors, palette_count );
 	free( colors );
 	engine_set_palette_index( global_state.data.level.map.palette );
+}
+
+static void state_init_ow( camera_t * camera )
+{
+    // Init BG.
+    unsigned int bg_color_type = DIR_NONE;
+    color_t bg_color = { 1.0f, 1.0f, 1.0f, 1.0f };
+	engine_set_bg_color_gradient( bg_color_type, bg_color, bg_color );
+
+	// Init texture.
+	unsigned char pixels[ 2048 * 2048 ];
+	memset( pixels, 0, 2048 * 2048 );
+    unsigned char * overworld_gfx_data = data_get_overworld_gfx_data();
+    for ( size_t y = 0; y < 1024; ++y )
+    {
+        for ( size_t x = 0; x < 1024; ++x )
+        {
+            pixels[ y * 2048 + x ] = overworld_gfx_data[ y * 1024 + x ] * 32;
+        }
+    }
+	unsigned char * charset_gfx_data = data_get_charset_gfx_data();
+	for ( size_t y = 0; y < 1024; ++y )
+	{
+		for ( size_t x = 0; x < 512; ++x )
+		{
+			pixels[ y * 2048 + 1536 + x ] = charset_gfx_data[ y * 512 + x ] * 32;
+		}
+	}
+	engine_change_texture( pixels );
+    free( overworld_gfx_data );
+    free( charset_gfx_data );
+
+	// Init palette.
+	const size_t palette_count = data_get_main_palette_count();
+	unsigned char * colors = data_get_main_palette_data();
+	engine_set_palettes( colors, palette_count );
+	free( colors );
+
+    // Reset camera.
+    camera->x = 0.0f;
+    camera->y = 0.0f;
+
+    ow_init( &global_state.data.overworld );
 }
 
 void state_init_title( camera_t * camera )
@@ -152,80 +278,6 @@ void state_init_title( camera_t * camera )
     }
 }
 
-void state_update( camera_t * camera )
-{
-    switch ( state_trans )
-    {
-        // Update current state in normal transition.
-        case STATE_TRANS_NORMAL:
-        {
-            switch ( global_state.type )
-            {
-                case STATE_TITLE:
-                    state_update_title( camera );
-                break;
-                case STATE_LEVEL:
-                    state_update_lv( camera );
-                break;
-            }
-        }
-        break;
-        case STATE_TRANS_OUT:
-            // Blur out as transitioning out.
-			zoom += ZOOM_SPEED;
-			engine_set_blur_zoom( zoom );
-
-            // When blur has completed…
-            if ( zoom >= 12.0f )
-            {
-                // Set to blur out.
-                state_trans = STATE_TRANS_IN;
-
-                // Reset gfx & state.
-                engine_clear_gfx();
-                switch ( global_state.type )
-                {
-                    case STATE_LEVEL:
-                        map_free( &global_state.data.level.map );
-                    break;
-                }
-                memset( &global_state, 0, sizeof( global_state ) );
-
-                // Init next state.
-                switch ( next_state )
-                {
-                    case STATE_TITLE:
-                        state_init_title( camera );
-                    break;
-                    case STATE_LEVEL:
-                        state_init_lv( camera );
-                    break;
-                }
-
-                global_state.type = next_state;
-            }
-        break;
-        case STATE_TRANS_IN:
-            // Blur in as transitioning in.
-            zoom -= ZOOM_SPEED;
-
-            // Clamp zoom to minimum value.
-            if ( zoom <= 1.0f )
-            {
-                zoom = 1.0f;
-            }
-
-            engine_set_blur_zoom( zoom );
-
-            // When done blurring in, switch to normal transition state.
-            if ( zoom <= 1.0f )
-            {
-                state_trans = STATE_TRANS_NORMAL;
-            }
-        break;
-    }
-}
-
 static void state_update_lv( camera_t * camera )
 {
     // Update sprites.
@@ -247,6 +299,11 @@ static void state_update_lv( camera_t * camera )
         state_trans = STATE_TRANS_OUT;
         next_state = STATE_TITLE;
     }
+}
+
+static void state_update_ow( camera_t * camera )
+{
+    ow_update( &global_state.data.overworld, camera );
 }
 
 static void state_update_title( camera_t * camera )
@@ -306,6 +363,6 @@ static void state_update_title( camera_t * camera )
     if ( input_pressed_jump() )
     {
         state_trans = STATE_TRANS_OUT;
-        next_state = STATE_LEVEL;
+        next_state = STATE_OVERWORLD;
     }
 }
