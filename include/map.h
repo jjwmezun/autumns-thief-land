@@ -16,9 +16,9 @@ typedef struct map_t {
     unsigned int layer_count;
 } map_t;
 
-map_t create_map();
 void map_add_layer( map_t * map, layer_t layer );
 void map_clear_tile( map_t * map, unsigned int x, unsigned int y );
+void map_free( map_t * map );
 tile_t map_get_tile( const map_t * map, unsigned int x, unsigned int y );
 void map_make_tile_solid( map_t * map, int x, int y );
 void map_make_tile_climb( map_t * map, int x, int y );

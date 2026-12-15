@@ -80,6 +80,22 @@
 
 #define BLEND_MODE_COUNT 22
 
+#define TEXTURE_MAIN 0
+#define TEXTURE_PALETTE 1
+#define TEXTURE_FB_1 2
+#define TEXTURE_FB_2 3
+#define TEXTURE_FB_3 4
+#define TEXTURE_BG_1 5
+#define TEXTURE_BG_2 6
+#define TEXTURE_BG_3 7
+#define TEXTURE_BG_4 8
+#define TEXTURE_FG_1 9
+#define TEXTURE_FG_2 10
+#define TEXTURE_FG_3 11
+#define TEXTURE_FG_4 12
+
+#define TEXTURE_COUNT 13
+
 typedef struct rect_data_t
 {
 	rect_t abspos;
@@ -138,7 +154,6 @@ typedef struct img_graphic_t
 	float offset_y;
 	float alpha;
 	float texmodel[ 9 ];
-	GLuint texture;
 	unsigned int texture_id;
 	unsigned int repeat_x;
 	unsigned int repeat_y;
@@ -236,7 +251,8 @@ static unsigned int screen_width;
 static unsigned int screen_height;
 static rect_gfx_id_t rects_count = 0;
 static SDL_Window * window;
-static GLuint fbtextures[ 3 ];
+static SDL_GLContext context;
+static GLuint textures[ TEXTURE_COUNT ];
 static GLuint fbo[ 3 ];
 static GLuint rbo[ 3 ];
 static GLuint fbprogram;
@@ -252,8 +268,6 @@ static GLuint rect_camera_location;
 static GLuint rect_palette_index_location;
 static GLuint rect_palette_texture_location;
 static float palette_index = 0.0f;
-static GLuint main_texture;
-static GLuint palette_texture;
 static GLuint sprite_program;
 static GLuint sprite_vao;
 static GLuint sprite_instances_vbo;
@@ -537,12 +551,15 @@ void engine_change_img_layer_texture
 	}
 
 	glActiveTexture( get_img_texture_from_id( layer->data.img.texture_id ) );
-	if ( layer->data.img.texture == 0 )
+	const unsigned int texture_id = TEXTURE_BG_1 + layer->data.img.texture_id;
+
+	if ( texture_id >= TEXTURE_COUNT )
 	{
-		// TODO: This is not destroyed, so this leads to a memory leak.
-		glGenTextures( 1, &layer->data.img.texture );
+		fprintf( stderr, "Invalid texture ID beyond limit: %u\n", texture_id );
+		return;
 	}
-	glBindTexture( GL_TEXTURE_2D, layer->data.img.texture );
+
+	glBindTexture( GL_TEXTURE_2D, textures[ texture_id ] );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RED, width, height, 0, GL_RED, GL_UNSIGNED_BYTE, pixels );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
@@ -617,11 +634,7 @@ void engine_change_img_layer_texture
 void engine_change_texture( const unsigned char * pixels )
 {
 	glActiveTexture( GL_TEXTURE0 );
-	if ( main_texture == 0 )
-	{
-		glGenTextures( 1, &main_texture );
-	}
-	glBindTexture( GL_TEXTURE_2D, main_texture );
+	glBindTexture( GL_TEXTURE_2D, textures[ TEXTURE_MAIN ] );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RED, 2048, 2048, 0, GL_RED, GL_UNSIGNED_BYTE, pixels );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
@@ -634,6 +647,14 @@ void engine_clear_gfx()
 	memset( block_layers, 0, sizeof( block_layers ) );
 	memset( sprite_layers, 0, sizeof( sprite_layers ) );
 	last_bg_texture = 0;
+}
+
+void engine_close()
+{
+	glDeleteTextures( TEXTURE_COUNT, textures );
+	SDL_GL_DeleteContext( context );
+	SDL_DestroyWindow( window );
+	SDL_Quit();
 }
 
 float engine_get_ticks()
@@ -654,7 +675,7 @@ int engine_init( const char * title )
 		SDL_Quit();
 		return 1;
 	}
-	SDL_GLContext context = SDL_GL_CreateContext( window );
+	context = SDL_GL_CreateContext( window );
 	glewInit();
 
 	// Set up viewport.
@@ -666,6 +687,10 @@ int engine_init( const char * title )
 	glEnable( GL_BLEND );
 	glBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
 
+	// Init textures.
+	glGenTextures( TEXTURE_COUNT, textures );
+
+	// Init rendering programs.
 	init_bg_color_renderer();
 	init_rect_renderer();
 	init_img_layer_renderer();
@@ -977,11 +1002,7 @@ void engine_set_palette_index( unsigned int index )
 void engine_set_palettes( unsigned char * colors, size_t count )
 {
 	glActiveTexture( GL_TEXTURE1 );
-	if ( palette_texture == 0 )
-	{
-		glGenTextures( 1, &palette_texture );
-	}
-	glBindTexture( GL_TEXTURE_2D, palette_texture );
+	glBindTexture( GL_TEXTURE_2D, textures[ TEXTURE_PALETTE ] );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RGB5_A1, 8, count, 0, GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1, colors );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
@@ -2221,14 +2242,13 @@ static void init_framebuffers()
 	// Init framebuffers, renderbuffers ( for depth testing ) & textures.
 	glGenFramebuffers( 3, fbo );
 	glGenRenderbuffers( 3, rbo );
-	glGenTextures( 3, fbtextures );
 	glBindFramebuffer( GL_FRAMEBUFFER, fbo[ 0 ] );
 	glActiveTexture( GL_TEXTURE2 );
-	glBindTexture( GL_TEXTURE_2D, fbtextures[ 0 ] );
+	glBindTexture( GL_TEXTURE_2D, textures[ TEXTURE_FB_1 ] );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
-	glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbtextures[ 0 ], 0 );
+	glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[ TEXTURE_FB_1 ], 0 );
 	/*
 	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 0 ] );
 	glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification );
@@ -2240,11 +2260,11 @@ static void init_framebuffers()
 	}
 	glBindFramebuffer( GL_FRAMEBUFFER, fbo[ 1 ] );
 	glActiveTexture( GL_TEXTURE3 );
-	glBindTexture( GL_TEXTURE_2D, fbtextures[ 1 ] );
+	glBindTexture( GL_TEXTURE_2D, textures[ TEXTURE_FB_2 ] );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
-	glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbtextures[ 1 ], 0 );
+	glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[ TEXTURE_FB_2 ], 0 );
 	/*
 	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 1 ] );
 	glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification );
@@ -2256,11 +2276,11 @@ static void init_framebuffers()
 	}
 	glBindFramebuffer( GL_FRAMEBUFFER, fbo[ 2 ] );
 	glActiveTexture( GL_TEXTURE4 );
-	glBindTexture( GL_TEXTURE_2D, fbtextures[ 2 ] );
+	glBindTexture( GL_TEXTURE_2D, textures[ TEXTURE_FB_3 ] );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
 	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
-	glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbtextures[ 2 ], 0 );
+	glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[ TEXTURE_FB_3 ], 0 );
 	/*
 	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 1 ] );
 	glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification );
@@ -2969,7 +2989,7 @@ static void update_screen()
 
 	// Update framebuffer texture sizes & depth buffer sizes.
 	glActiveTexture( GL_TEXTURE2 );
-	glBindTexture( GL_TEXTURE_2D, fbtextures[ 0 ] );
+	glBindTexture( GL_TEXTURE_2D, textures[ TEXTURE_FB_1 ] );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
 	/*
 	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 0 ] );
@@ -2977,7 +2997,7 @@ static void update_screen()
 	glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, rbo[ 0 ] );
 	*/
 	glActiveTexture( GL_TEXTURE3 );
-	glBindTexture( GL_TEXTURE_2D, fbtextures[ 1 ] );
+	glBindTexture( GL_TEXTURE_2D, textures[ TEXTURE_FB_2 ] );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
 	/*
 	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 1 ] );
@@ -2985,7 +3005,7 @@ static void update_screen()
 	glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, rbo[ 1 ] );
 	*/
 	glActiveTexture( GL_TEXTURE4 );
-	glBindTexture( GL_TEXTURE_2D, fbtextures[ 2 ] );
+	glBindTexture( GL_TEXTURE_2D, textures[ TEXTURE_FB_3 ] );
 	glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, WINDOW_WIDTH_PIXELS * magnification, WINDOW_HEIGHT_PIXELS * magnification, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL );
 	/*
 	glBindRenderbuffer( GL_RENDERBUFFER, rbo[ 1 ] );

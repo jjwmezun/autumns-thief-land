@@ -2,16 +2,7 @@
 #include "engine.h"
 #include "map.h"
 #include <stdlib.h>
-
-map_t create_map()
-{
-	map_t map;
-	map.width = 64;
-	map.height = 32;
-	map.tiles = ( tile_t * )( calloc( map.width * map.height, sizeof( tile_t ) ));
-
-	return map;
-}
+#include <stdio.h>
 
 void map_add_layer( map_t * map, layer_t layer )
 {
@@ -32,15 +23,31 @@ void map_clear_tile( map_t * map, unsigned int x, unsigned int y )
 		{
 			money_data_t * data = ref->data;
 			engine_set_block_y( data->gfx_layer, data->gfx, -1000.0f );
-			free( ref->data );
 		}
 		break;
 	}
-	ref->type = 0;
+	if ( ref->data )
+	{
+		free( ref->data );
+	}
+	ref->type = TILE_EMPTY;
+}
+
+void map_free( map_t * map )
+{
+	for ( size_t y = 0; y < map->height; ++y )
+	{
+		for ( size_t x = 0; x < map->width; ++x )
+		{
+			map_clear_tile( map, x, y );
+		}
+	}
+	free( map->tiles );
 }
 
 tile_t map_get_tile( const map_t * map, unsigned int x, unsigned int y )
 {
+	printf( "Getting tile at X: %u, Y: %u, Index: %lu\n", x, y, y * map->width + x );
 	return map->tiles[ y * map->width + x ];
 }
 

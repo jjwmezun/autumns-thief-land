@@ -9,4 +9,6 @@
 #define WINDOW_HEIGHT_PIXELS_F 288.0f
 #define LAYERS_PER_TYPE 4
 
+#define MAX_MAPS_PER_LEVEL 8
+
 #endif // CONFIG_H

@@ -28,7 +28,7 @@ void state_init_lv( camera_t * camera )
 
     // Init level.
 	level_data_t level_data = data_get_level_data( 2 );
-	global_state.data.level.map = data_get_map_data( level_data.map_pointers[ 0 ], &global_state.data.level.sprite_system );
+	data_get_map_data( level_data.map_pointers[ 0 ], &global_state.data.level.map, &global_state.data.level.sprite_system );
 
 	// Init texture.
 	unsigned char pixels[ 2048 * 2048 ];
@@ -58,6 +58,9 @@ void state_init_lv( camera_t * camera )
 		}
 	}
 	engine_change_texture( pixels );
+    free( block_gfx_data );
+    free( sprite_gfx_data );
+    free( charset_gfx_data );
 
 	// Init palette.
 	const size_t palette_count = data_get_main_palette_count();
@@ -86,6 +89,7 @@ void state_init_title( camera_t * camera )
 		}
 	}
 	engine_change_texture( pixels );
+    free( charset_gfx_data );
 
 	// Init palette.
 	const size_t palette_count = data_get_main_palette_count();
@@ -179,6 +183,12 @@ void state_update( camera_t * camera )
 
                 // Reset gfx & state.
                 engine_clear_gfx();
+                switch ( global_state.type )
+                {
+                    case STATE_LEVEL:
+                        map_free( &global_state.data.level.map );
+                    break;
+                }
                 memset( &global_state, 0, sizeof( global_state ) );
 
                 // Init next state.

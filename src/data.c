@@ -52,6 +52,12 @@ unsigned int data_load()
 	return 0;
 }
 
+void data_free()
+{
+	free( data.data );
+}
+
+// Returns dynamic memory that must be freed by caller.
 gfx_data_t data_get_background_gfx_data( unsigned int n )
 {
 	const size_t toc_entry = 2
@@ -99,9 +105,15 @@ level_data_t data_get_level_data( unsigned int n )
 	}
 
 	level_data.map_count = data.data[ level_pointer++ ];
+
+	if ( level_data.map_count > MAX_MAPS_PER_LEVEL )
+	{
+		fprintf( stderr, "Map count exceeds maximum allowed: %u\n", level_data.map_count );
+		level_data.map_count = MAX_MAPS_PER_LEVEL;
+	}
+
 	printf( "Map count: %u\n", level_data.map_count );
 
-	level_data.map_pointers = calloc( level_data.map_count, sizeof( uint32_t ) );
 	for ( size_t i = 0; i < level_data.map_count; ++i )
 	{
 		level_data.map_pointers[ i ] = get_uint32_from_bytes( data.data, level_pointer ) + level_pointer_before_map_pointers;
@@ -184,18 +196,18 @@ color_t data_get_main_palette_color( unsigned int palette, unsigned int color )
 	return decode_color_bytes( color_bytes );
 }
 
-map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
+// Allocates dynamic memory in map->tiles.
+void data_get_map_data( uint32_t pointer, map_t * map, sprite_system_t * sprite_system )
 {
-	map_t map;
-	map.layer_count = 0;
-	memset( map.layers, 0, sizeof( map.layers ) );
+	map->layer_count = 0;
+	memset( map->layers, 0, sizeof( map->layers ) );
 
 	// Read main map options ( width, height, palette, tileset, layer count ).
-	map.width = get_uint16_from_bytes( data.data, pointer );
+	map->width = get_uint16_from_bytes( data.data, pointer );
 	pointer += 2;
-	map.height = get_uint16_from_bytes( data.data, pointer );
+	map->height = get_uint16_from_bytes( data.data, pointer );
 	pointer += 2;
-	map.palette = data.data[ pointer++ ];
+	map->palette = data.data[ pointer++ ];
 
 	const unsigned int bg_color_type = data.data[ pointer++ ];
 	const uint16_t bg_color_1_bytes = get_uint16_from_bytes( data.data, pointer );
@@ -206,7 +218,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 	const color_t bg_color_2 = decode_color_bytes( bg_color_2_bytes );
 	engine_set_bg_color_gradient( bg_color_type, bg_color_1, bg_color_2 );
 
-	map.tiles = ( tile_t * )( calloc( map.width * map.height, sizeof( tile_t ) ));
+	map->tiles = ( tile_t * )( calloc( map->width * map->height, sizeof( tile_t ) ));
 
 	// Read block data from buffer.
 	unsigned int state = OBJ_PARSING_TYPE;
@@ -250,8 +262,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 						{
 							for ( uint8_t xi = x; xi < width + x; ++xi )
 							{
-								map.tiles[ ( yi * map.width ) + xi ] = create_100_gem_tile();
-								tile_t * tileref = &map.tiles[ ( yi * map.width ) + xi ];
+								map->tiles[ ( yi * map->width ) + xi ] = create_100_gem_tile();
+								tile_t * tileref = &map->tiles[ ( yi * map->width ) + xi ];
 								( ( money_data_t * )( tileref->data ) )->gfx_layer = 0;
 								( ( money_data_t * )( tileref->data ) )->gfx = engine_add_block
 								(
@@ -343,7 +355,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 						{
 							for ( uint16_t xi = x; xi < width + x; ++xi )
 							{
-								map.tiles[ ( yi * map.width ) + xi ] = create_solid_tile();
+								map->tiles[ ( yi * map->width ) + xi ] = create_solid_tile();
 							}
 						}
 
@@ -424,7 +436,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 
 						for ( uint8_t yi = y; yi < h + y; ++yi )
 						{
-							map_make_tile_climb( &map, x, yi );
+							map_make_tile_climb( map, x, yi );
 						}
 
 						for ( uint8_t yi = y; yi < h + y; ++yi )
@@ -459,7 +471,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 						{
 							for ( uint16_t xi = x; xi < width + x; ++xi )
 							{
-								map.tiles[ ( yi * map.width ) + xi ] = create_solid_tile();
+								map->tiles[ ( yi * map->width ) + xi ] = create_solid_tile();
 
 								if ( yi == y )
 								{
@@ -506,7 +518,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 
 						for ( uint8_t xi = x; xi < w + x; ++xi )
 						{
-							map.tiles[ ( y * map.width ) + xi ] = create_solid_top_tile();
+							map->tiles[ ( y * map->width ) + xi ] = create_solid_top_tile();
 						}
 
 						const float ystart = 16.0f * ( float )( y );
@@ -555,8 +567,8 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								continue;
 							}
 
-							map_make_tile_solid( &map, xi, y + 1 );
-							map_make_tile_solid( &map, xi, y + 2 );
+							map_make_tile_solid( map, xi, y + 1 );
+							map_make_tile_solid( map, xi, y + 2 );
 
 							if ( y > 0 )
 							{
@@ -644,13 +656,13 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 								continue;
 							}
 
-							if ( x > -2 && x + 1 < map.width )
+							if ( x > -2 && x + 1 < map->width )
 							{
-								map.tiles[ ( yi * map.width ) + x + 1 ] = create_solid_tile();
+								map->tiles[ ( yi * map->width ) + x + 1 ] = create_solid_tile();
 							}
-							if ( x > -3 && x + 2 < map.width )
+							if ( x > -3 && x + 2 < map->width )
 							{
-								map.tiles[ ( yi * map.width ) + x + 2 ] = create_solid_tile();
+								map->tiles[ ( yi * map->width ) + x + 2 ] = create_solid_tile();
 							}
 
 							engine_add_block
@@ -708,13 +720,13 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 						{
 							for ( int16_t xi = x + 1; xi < x + 3; ++xi )
 							{
-								map_make_tile_solid( &map, xi, yi );
+								map_make_tile_solid( map, xi, yi );
 							}
 						}
 
 						for ( int16_t yi = y + 1; yi < y + 3; ++yi )
 						{
-							map_make_tile_solid( &map, x, yi );
+							map_make_tile_solid( map, x, yi );
 						}
 
 						engine_add_block
@@ -902,13 +914,13 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 						{
 							for ( int16_t xi = x + 1; xi < x + 3; ++xi )
 							{
-								map_make_tile_solid( &map, xi, yi );
+								map_make_tile_solid( map, xi, yi );
 							}
 						}
 
 						for ( int16_t yi = y + 1; yi < y + 3; ++yi )
 						{
-							map_make_tile_solid( &map, x + 3, yi );
+							map_make_tile_solid( map, x + 3, yi );
 						}
 
 						engine_add_block
@@ -1270,7 +1282,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 						{
 							for ( int16_t xi = x; xi < x + w; ++xi )
 							{
-								map_make_tile_solid( &map, xi, yi );
+								map_make_tile_solid( map, xi, yi );
 							}
 						}
 
@@ -1424,7 +1436,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 						{
 							for ( int16_t xi = x; xi < x + w; ++xi )
 							{
-								map_make_tile_solid( &map, xi, yi );
+								map_make_tile_solid( map, xi, yi );
 							}
 						}
 
@@ -1579,7 +1591,7 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 						pointer += 2;
 						printf( "Pumpkin at x: %d, y: %d\n", x, y );
 
-						map_make_tile_solid( &map, x, y );
+						map_make_tile_solid( map, x, y );
 
 						engine_add_block
 						(
@@ -1735,14 +1747,13 @@ map_t data_get_map_data( uint32_t pointer, sprite_system_t * sprite_system )
 	}
 
 	// Load BG layers.
-	generate_level_layers_from_data( &map, &pointer, LAYER_GROUP_BG );
+	generate_level_layers_from_data( map, &pointer, LAYER_GROUP_BG );
 
 	// Load FG layers.
-	generate_level_layers_from_data( &map, &pointer, LAYER_GROUP_FG );
-
-	return map;
+	generate_level_layers_from_data( map, &pointer, LAYER_GROUP_FG );
 }
 
+// Returns dynamic memory that must be freed by caller.
 unsigned char * data_get_charset_gfx_data()
 {
 	const size_t after_palette_pointers = 2
@@ -1753,6 +1764,7 @@ unsigned char * data_get_charset_gfx_data()
 	return data_get_gfx_data( pointer, 512, 1024 );
 }
 
+// Returns dynamic memory that must be freed by caller.
 unsigned char * data_get_tileset_block_gfx_data( unsigned int n )
 {
 	const size_t after_palette_pointers = 2
@@ -1763,6 +1775,7 @@ unsigned char * data_get_tileset_block_gfx_data( unsigned int n )
 	return data_get_gfx_data( pointer, 512, 256 );
 };
 
+// Returns dynamic memory that must be freed by caller.
 unsigned char * data_get_universal_block_gfx_data()
 {
 	const size_t after_palette_pointers = 2
@@ -1773,6 +1786,7 @@ unsigned char * data_get_universal_block_gfx_data()
 	return data_get_gfx_data( pointer, 1024, 1024 );
 }
 
+// Returns dynamic memory that must be freed by caller.
 unsigned char * data_get_sprite_gfx_data()
 {
 	const size_t after_palette_pointers = 2
@@ -1788,6 +1802,7 @@ size_t data_get_main_palette_count()
 	return data.data[ 0 ];
 }
 
+// Returns dynamic memory that must be freed by caller.
 unsigned char * data_get_main_palette_data()
 {
 	const size_t palette_count = data_get_main_palette_count();
@@ -1890,6 +1905,7 @@ static void generate_level_layers_from_data( map_t * map, uint32_t * pointer, un
 					alpha,
 					blend_mode
 				);
+				free( bg_gfx_data.pixels );
 				map_add_layer( map, layer_add_img( layer_group, i, offsetx, offsety, movex, movey, ( float )( bg_gfx_data.width ), ( float )( bg_gfx_data.height ) ) );
 			}
 			break;
@@ -1921,6 +1937,7 @@ static void get_bits_from_byte( unsigned char byte, uint8_t * bits )
 	}
 }
 
+// Returns dynamic memory that must be freed by caller.
 static unsigned char * data_get_gfx_data( uint32_t pointer, size_t width, size_t height )
 {
 	const uint32_t block_gfx_compressed_len = get_uint32_from_bytes( data.data, pointer );
@@ -1995,6 +2012,7 @@ static uint32_t get_uint32_from_bytes( const unsigned char * data, size_t i )
 	return data[ i + 3 ] | ( data[ i + 2 ] << 8 ) | ( data[ i + 1 ] << 16 ) | ( data[ i ] << 24 );
 }
 
+// Returns dynamic memory that must be freed by caller.
 static data_t open_file( const char * filename )
 {
 	data_t had = { 0, 0 };

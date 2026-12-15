@@ -68,5 +68,8 @@ int main()
 	printf( "Max time: %.5f seconds.\n", maxtime / 60.0f );
 	printf( "Avg time: %.5f seconds.\n", avgtime / 60.0f );
 
+	engine_close();
+	data_free();
+
 	return 0;
 }

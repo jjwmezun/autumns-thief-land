@@ -81,6 +81,7 @@ void engine_change_img_layer_texture
 );
 void engine_change_texture( const unsigned char * pixels );
 void engine_clear_gfx();
+void engine_close();
 float engine_get_ticks();
 int engine_init( const char * title );
 void engine_lv_inventory_update( uint_fast32_t pts );
