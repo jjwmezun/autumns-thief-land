@@ -25,6 +25,12 @@ static void state_update_lv( camera_t * camera );
 static void state_update_ow( camera_t * camera );
 static void state_update_title( camera_t * camera );
 
+void state_change( unsigned int new_state )
+{
+    next_state = new_state;
+    state_trans = STATE_TRANS_OUT;
+}
+
 void state_update( camera_t * camera )
 {
     switch ( state_trans )
@@ -58,13 +64,13 @@ void state_update( camera_t * camera )
                 state_trans = STATE_TRANS_IN;
 
                 // Reset gfx & state.
-                engine_clear_gfx();
                 switch ( global_state.type )
                 {
                     case STATE_LEVEL:
                         map_free( &global_state.data.level.map );
                     break;
                 }
+                engine_clear_gfx();
                 memset( &global_state, 0, sizeof( global_state ) );
 
                 // Init next state.
@@ -151,6 +157,10 @@ static void state_init_lv( camera_t * camera )
 	engine_set_palettes( colors, palette_count );
 	free( colors );
 	engine_set_palette_index( global_state.data.level.map.palette );
+
+    // Reset camera.
+    camera->x = 0.0f;
+    camera->y = 0.0f;
 }
 
 static void state_init_ow( camera_t * camera )
@@ -189,11 +199,7 @@ static void state_init_ow( camera_t * camera )
 	engine_set_palettes( colors, palette_count );
 	free( colors );
 
-    // Reset camera.
-    camera->x = 0.0f;
-    camera->y = 0.0f;
-
-    ow_init( &global_state.data.overworld );
+    ow_init( &global_state.data.overworld, camera );
 }
 
 void state_init_title( camera_t * camera )
@@ -293,11 +299,11 @@ static void state_update_lv( camera_t * camera )
     inventory_update();
     engine_lv_inventory_update( inventory_get_lv_pts_display() );
 
-    // If failure, return to title screen.
+    // If failure, return to o’erworld.
     if ( event_get_failure() )
     {
         state_trans = STATE_TRANS_OUT;
-        next_state = STATE_TITLE;
+        next_state = STATE_OVERWORLD;
     }
 }
 

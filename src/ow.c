@@ -1,9 +1,10 @@
 #include "data.h"
 #include "ow.h"
+#include "state.h"
 
 #define OW_PLAYER_MAXSPEED 2.0f
 
-void ow_init( ow_t * overworld )
+void ow_init( ow_t * overworld, camera_t * camera )
 {
     data_get_overworld( overworld );
 
@@ -35,6 +36,18 @@ void ow_init( ow_t * overworld )
         0,
         ( rect_t ){ overworld->player.x, overworld->player.y, 16.0f, 16.0f },
         ( rect_t ){ 0.0f, 16.0f, 16.0f, 16.0f }
+    );
+
+    // Init with camera centered on player.
+    camera_center_sprite
+    (
+        camera,
+        overworld->player.x,
+        overworld->player.y,
+        16.0f,
+        16.0f,
+        overworld->map.width,
+        overworld->map.height
     );
 }
 
@@ -123,4 +136,10 @@ void ow_update( ow_t * overworld, camera_t * camera )
 		overworld->map.width,
 		overworld->map.height
 	);
+
+    // Play level on confirm.
+    if ( input_pressed_jump() )
+    {
+        state_change( STATE_LEVEL );
+    }
 }

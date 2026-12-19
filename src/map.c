@@ -29,6 +29,7 @@ void map_clear_tile( map_t * map, unsigned int x, unsigned int y )
 	if ( ref->data )
 	{
 		free( ref->data );
+		ref->data = 0;
 	}
 	ref->type = TILE_EMPTY;
 }
@@ -47,7 +48,6 @@ void map_free( map_t * map )
 
 tile_t map_get_tile( const map_t * map, unsigned int x, unsigned int y )
 {
-	printf( "Getting tile at X: %u, Y: %u, Index: %lu\n", x, y, y * map->width + x );
 	return map->tiles[ y * map->width + x ];
 }
 

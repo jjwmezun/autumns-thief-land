@@ -44,5 +44,6 @@ typedef struct state_t
 
 #endif // STATE_H
 
+void state_change( unsigned int new_state );
 void state_init_title( camera_t * camera );
 void state_update( camera_t * camera );

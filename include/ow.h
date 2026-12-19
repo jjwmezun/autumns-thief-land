@@ -32,7 +32,7 @@ typedef struct ow_t
 }
 ow_t;
 
-void ow_init( ow_t * overworld );
+void ow_init( ow_t * overworld, camera_t * camera );
 void ow_update( ow_t * overworld, camera_t * camera );
 
 #endif // OW_H

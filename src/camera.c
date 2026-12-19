@@ -1,5 +1,42 @@
 #include "camera.h"
 
+void camera_center_sprite
+(
+    camera_t * camera,
+    float sx,
+    float sy,
+    float sw,
+    float sh,
+    float mw,
+    float mh
+)
+{
+    // Position camera so sprite is centered.
+    camera->x = sx + sw * 0.5f - camera->w * 0.5f;
+    camera->y = sy + sh * 0.5f - camera->h * 0.5f;
+
+    // Keep camera in bounds.
+    const float max_x = mw * 16.0f - camera->w;
+    if ( camera->x > max_x )
+    {
+        camera->x = max_x;
+    }
+    else if ( camera->x < 0.0f )
+    {
+        camera->x = 0.0f;
+    }
+
+    const float max_y = mh * 16.0f - camera->h;
+    if ( camera->y > max_y )
+    {
+        camera->y = max_y;
+    }
+    else if ( camera->y < 0.0f )
+    {
+        camera->y = 0.0f;
+    }
+}
+
 void camera_follow_sprite
 (
     camera_t * camera,

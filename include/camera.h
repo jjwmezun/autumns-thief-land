@@ -9,6 +9,17 @@ typedef struct camera_t
     float h;
 } camera_t;
 
+void camera_center_sprite
+(
+    camera_t * camera,
+    float sx,
+    float sy,
+    float sw,
+    float sh,
+    float mw,
+    float mh
+);
+
 void camera_follow_sprite
 (
     camera_t * camera,
