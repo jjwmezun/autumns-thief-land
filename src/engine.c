@@ -4,6 +4,7 @@
 #include "engine.h"
 #include <GL/glew.h>
 #include "layer.h"
+#include "mat3.h"
 #include <SDL.h>
 #include <SDL_opengl.h>
 #include <stdio.h>
@@ -177,6 +178,17 @@ typedef struct sprite_layer_t
 }
 sprite_layer_t;
 
+typedef struct tilemap16_layer_t
+{
+	unsigned int texture_id;
+	mat3 model;
+	float wpixels;
+	float hpixels;
+	float wscale;
+	float hscale;
+}
+tilemap16_layer_t;
+
 typedef struct gfx_layer_t
 {
 	unsigned int type;
@@ -198,6 +210,7 @@ typedef struct gfx_layer_t
 		block_layer_t block;
 		sprite_layer_t sprite;
 		img_graphic_t img;
+		tilemap16_layer_t tilemap16;
 	}
 	data;
 }
@@ -237,6 +250,7 @@ static void init_inventory();
 static void init_rect_renderer();
 static void init_sprite_renderer();
 static void init_tile_renderer();
+static void init_tilemap16_renderer();
 static void render_bg_color();
 static void render_img_layer( const img_graphic_t * bg, const camera_t * camera );
 static void render_blocks( const tile_graphic_t * tiles, uint_fast16_t tiles_count, const camera_t * camera );
@@ -244,6 +258,7 @@ static void render_inventory();
 static void render_rects( const rect_graphic_t * rects, uint_fast16_t rects_count, const camera_t * camera );
 static void render_sprites( const sprite_graphic_t * sprites, uint_fast16_t sprites_count, const camera_t * camera );
 static void render_tiles( const tile_graphic_t * tiles, uint_fast16_t tiles_count, const camera_t * camera );
+static void render_tilemap16( const tilemap16_layer_t * tilemap, const camera_t * camera );
 static void update_screen();
 static void update_viewport();
 
@@ -280,6 +295,13 @@ static GLuint tile_instances_vbo;
 static GLuint tile_palette_index_location;
 static GLuint tile_camera_location;
 static GLuint tile_animation_location;
+static GLuint tilemap16_program;
+static GLuint tilemap16_vao;
+static GLuint tilemap16_u_tilemap_index_location;
+static GLuint tilemap16_u_camera_location;
+static GLuint tilemap16_u_model_location;
+static GLuint tilemap16_u_animation_location;
+static GLuint tilemap16_u_size_location;
 static GLuint block_program;
 static GLuint block_vao;
 static GLuint block_instances_vbo;
@@ -412,6 +434,7 @@ void engine_init_layer( unsigned int layer_group, unsigned int layer, unsigned i
 	switch ( type )
 	{
 		case GFX_LAYER_TYPE_IMG:
+		case GFX_LAYER_TYPE_TILEMAP16:
 		{
 			// Init texture ID to unique value to prevent interfering with other BGs.
 			gfx_layer->data.img.texture_id = last_bg_texture++;
@@ -698,6 +721,7 @@ int engine_init( const char * title )
 	init_sprite_renderer();
 	init_tile_renderer();
 	init_block_renderer();
+	init_tilemap16_renderer();
 	init_framebuffers();
 	init_inventory();
 	init_blending_programs();
@@ -842,6 +866,9 @@ void engine_render( const struct camera_t * camera )
 			break;
 			case GFX_LAYER_TYPE_IMG:
 				render_img_layer( &bg_layers[ i ].data.img, camera );
+			break;
+			case GFX_LAYER_TYPE_TILEMAP16:
+				render_tilemap16( &bg_layers[ i ].data.tilemap16, camera );
 			break;
 		}
 	}
@@ -1235,6 +1262,54 @@ void engine_set_tile_y( unsigned int layer_group, unsigned int layer_id, tile_id
 	}
 
 	layer->data.tile.tile[ id ].pos.y = get_tile_y( y );
+}
+
+void engine_set_tilemap16( unsigned int layer_group, unsigned int layer_id, const char * tilemap, uint_fast16_t width, uint_fast16_t height )
+{
+	if ( layer_id >= MAX_GFX_LAYER )
+	{
+		fprintf( stderr, "Invalid layer index for setting tilemap: %u\n", layer_id );
+		return;
+	}
+
+	gfx_layer_t * list = layer_group == LAYER_GROUP_FG ? fg_layers : bg_layers;
+	gfx_layer_t * layer = &list[ layer_id ];
+
+	if ( layer->type != GFX_LAYER_TYPE_TILEMAP16 )
+	{
+		fprintf( stderr, "Invalid layer type for setting tilemap: %u\n", layer->type );
+		return;
+	}
+
+	glActiveTexture( get_img_texture_from_id( layer->data.tilemap16.texture_id ) );
+	const unsigned int texture_id = TEXTURE_BG_1 + layer->data.tilemap16.texture_id;
+
+	if ( texture_id >= TEXTURE_COUNT )
+	{
+		fprintf( stderr, "Invalid texture ID beyond limit: %u\n", texture_id );
+		return;
+	}
+
+	// Update texture pixels.
+	glBindTexture( GL_TEXTURE_2D, textures[ texture_id ] );
+	glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, tilemap );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+	glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+
+	// Update size data & related uniforms.
+	glUseProgram( tilemap16_program );
+	layer->data.tilemap16.wpixels = ( float )( width * 16 );
+	layer->data.tilemap16.hpixels = ( float )( height * 16 );
+	layer->data.tilemap16.wscale = layer->data.tilemap16.wpixels / WINDOW_WIDTH_PIXELS_F;
+	layer->data.tilemap16.hscale = layer->data.tilemap16.hpixels / WINDOW_HEIGHT_PIXELS_F;
+	layer->data.tilemap16.model = mat3_scale
+	(
+		mat3_identity(),
+		layer->data.tilemap16.wscale,
+		layer->data.tilemap16.hscale
+	);
+	glUniformMatrix3fv( tilemap16_u_model_location, 1, GL_FALSE, layer->data.tilemap16.model.m );
+	glUniform2f( tilemap16_u_size_location, layer->data.tilemap16.wpixels, layer->data.tilemap16.hpixels );
 }
 
 void engine_sleep( uint16_t ms )
@@ -2769,6 +2844,119 @@ static void init_tile_renderer()
 	glUniform2f( tile_camera_location, 0.0f, 0.0f );
 }
 
+static void init_tilemap16_renderer()
+{
+	const char * vertex_shader_src = "#version 330\n"
+	"layout(location = 0) in vec2 i_position;\n"
+	"layout(location = 1) in vec2 i_texture_coords;\n"
+	"\n"
+	"out vec2 o_texture_coords;\n"
+	"\n"
+	"uniform mat3 u_camera;\n"
+	"uniform mat3 u_model;\n"
+	"\n"
+	"void main() {\n"
+	"	vec3 pos = vec3( i_position, 1.0 ) * u_model * u_camera;\n"
+	"	gl_Position = vec4( pos, 1.0 );\n"
+	"	o_texture_coords = i_texture_coords;\n"
+	"}\n";
+
+	const char * fragment_shader_src = "#version 330\n"
+	"out vec4 FragColor;\n"
+	"\n"
+	"in vec2 o_texture_coords;\n"
+	"\n"
+	"uniform sampler2D u_gfx_texture;\n"
+	"uniform sampler2D u_pal_texture;\n"
+	"uniform sampler2D u_tilemap_texture;\n"
+	"uniform float u_pal_index;\n"
+	"uniform float u_animation;\n"
+	"uniform vec2 u_size;\n"
+	"\n"
+	"void main() {\n"
+	"	// Get tile information from the tilemap texture.\n"
+	"	vec4 tile = texture( u_tilemap_texture, o_texture_coords );\n"
+	"	\n"
+	"	// Get relative coordinates within the 16x16 tile.\n"
+	"	vec2 relcoords = mod( floor( o_texture_coords * u_size ), vec2( 16.0, 16.0 ) ) / vec2( 16.0, 16.0 );\n"
+	"	\n"
+	"	// If animation set, calculate # o’ tiles to shift xward based on animation frame & animation count.\n"
+	"	float animation_count = tile.z;\n"
+	"	float animation_speed = tile.w;\n"
+	"	vec2 animation_adjust = vec2( 0.0, 0.0 );\n"
+	"	if ( animation_count != 0.0 && animation_speed != 0.0 )\n"
+	"	{\n"
+	"		animation_adjust = vec2( mod( floor( u_animation / floor( animation_speed * 256.0 ) ), floor( animation_count * 256.0 ) ), 0.0 );\n"
+	"	}\n"
+	"	\n"
+	"	// Calculate tile to render in whole #s, adjusted by animation.\n"
+	"	vec2 tile_coords = floor( vec2( tile.x * 256.0, tile.y * 256.0 ) ) + animation_adjust;\n"
+	"	\n"
+	"	// Calculate pixel to render relative to tile & texture.\n"
+	"	vec2 rel_pixel = ( relcoords + tile_coords ) / vec2( 128.0, 128.0 );\n"
+	"	\n"
+	"	// Pull color index from gfx texture.\n"
+	"	float color_index = texture( u_gfx_texture, rel_pixel ).r;\n"
+	"	\n"
+	"	// Pull color from palette based on color index.\n"
+	"	vec4 color = texture(\n"
+	"		u_pal_texture,\n"
+	"		vec2( color_index, u_pal_index )\n"
+	"	);\n"
+	"	\n"
+	"	// Don’t render transparent pixels.\n"
+	"	if ( color.a == 0.0 ) discard;\n"
+	"	\n"
+	"	// Finally, render color.\n"
+	"	gl_FragColor = color;\n"
+	"}\n";
+
+	tilemap16_program = create_shader_program( vertex_shader_src, fragment_shader_src );
+
+	glUseProgram( tilemap16_program );
+
+	float vertices[] = {
+		-1.0f, -1.0f, 0.0f, 1.0f, // Lower left
+		1.0f, -1.0f, 1.0f, 1.0f,  // Lower right
+		1.0f, 1.0f, 1.0f, 0.0f,   // Upper right
+		-1.0f, 1.0f, 0.0f, 0.0f,  // Upper left
+	};
+
+	int indices[] = {
+		0, 1, 3,
+		1, 2, 3
+	};
+
+	glGenVertexArrays( 1, &tilemap16_vao );
+	glBindVertexArray( tilemap16_vao );
+	GLuint vbo;
+	glGenBuffers( 1, &vbo );
+	glBindBuffer( GL_ARRAY_BUFFER, vbo );
+	glBufferData( GL_ARRAY_BUFFER, sizeof( vertices ), vertices, GL_STATIC_DRAW );
+	glVertexAttribPointer( 0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( float ), 0 );
+	glEnableVertexAttribArray( 0 );
+	glVertexAttribPointer( 1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof( float ), ( void * )( 2 * sizeof( float ) ) );
+	glEnableVertexAttribArray( 1 );
+	GLuint ebo;
+	glGenBuffers( 1, &ebo );
+	glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, ebo );
+	glBufferData( GL_ELEMENT_ARRAY_BUFFER, sizeof( indices ), indices, GL_STATIC_DRAW );
+    glBindBuffer( GL_ARRAY_BUFFER, 0 );
+
+	tilemap16_u_model_location = glGetUniformLocation( tilemap16_program, "u_model" );
+	tilemap16_u_camera_location = glGetUniformLocation( tilemap16_program, "u_camera" );
+	tilemap16_u_animation_location = glGetUniformLocation( tilemap16_program, "u_animation" );
+	tilemap16_u_size_location = glGetUniformLocation( tilemap16_program, "u_size" );
+	glUniform1f( tilemap16_u_animation_location, 0.0f );
+	GLuint tilemap16_u_gfx_texture_location = glGetUniformLocation( tilemap16_program, "u_gfx_texture" );
+	glUniform1i( tilemap16_u_gfx_texture_location, 0 );
+	GLuint tilemap16_u_pal_texture_location = glGetUniformLocation( tilemap16_program, "u_pal_texture" );
+	glUniform1i( tilemap16_u_pal_texture_location, 1 );
+	GLuint tilemap16_u_pal_index_location = glGetUniformLocation( tilemap16_program, "u_pal_index" );
+	glUniform1f( tilemap16_u_pal_index_location, palette_index );
+	tilemap16_u_tilemap_index_location = glGetUniformLocation( tilemap16_program, "u_tilemap_texture" );
+}
+
 static void render_bg_color()
 {
 	glUseProgram( bg_color_program );
@@ -2965,6 +3153,35 @@ static void render_tiles( const tile_graphic_t * tiles, uint_fast16_t tiles_coun
 	// Draw graphics.
 	glBindVertexArray( tile_vao );
 	glDrawElementsInstanced( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0, tiles_count );
+}
+
+static void render_tilemap16( const tilemap16_layer_t * tilemap, const camera_t * camera )
+{
+	glUseProgram( tilemap16_program );
+
+	// Set general uniforrms.
+	glUniform1f( tilemap16_u_animation_location, tile_animation );
+	glUniform1i( tilemap16_u_tilemap_index_location, get_bg_texture_num_from_id( tilemap->texture_id ) );
+
+	// Shift tilemap position based on camera position.
+	const float xstart = tilemap->wscale - 1.0f;
+	const float xdiff = ( -tilemap->wscale + 1.0f ) - xstart;
+	const float ystart = -tilemap->hscale + 1.0f;
+	const float ydiff = ( tilemap->hscale - 1.0f ) - ystart;
+	const float max_camera_x = tilemap->wpixels - WINDOW_WIDTH_PIXELS_F;
+	const float max_camera_y = tilemap->hpixels - WINDOW_HEIGHT_PIXELS_F;
+	const float camera_x_percent = camera->x / max_camera_x;
+	const float camera_y_percent = camera->y / max_camera_y;
+	mat3 m = mat3_trans(
+		mat3_identity(),
+		xstart + xdiff * camera_x_percent,
+		ystart + ydiff * camera_y_percent
+	);
+	glUniformMatrix3fv( tilemap16_u_camera_location, 1, GL_FALSE, m.m );
+
+	// Draw graphics.
+	glBindVertexArray( tilemap16_vao );
+	glDrawElements( GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0 );
 }
 
 static void update_screen()

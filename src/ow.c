@@ -1,9 +1,28 @@
 #include "data.h"
 #include "ow.h"
 
+#define OW_PLAYER_MAXSPEED 2.0f
+
 void ow_init( ow_t * overworld )
 {
     data_get_overworld( overworld );
+
+    // Generate water BG covering bottom o’ whole map.
+    engine_init_layer( LAYER_GROUP_BG, 0, GFX_LAYER_TYPE_TILEMAP16 );
+    char water_tilemap[ overworld->map.width * overworld->map.height * 4 ];
+    for ( unsigned int y = 0; y < overworld->map.height; ++y )
+    {
+        for ( unsigned int x = 0; x < overworld->map.width; ++x )
+        {
+            // Use water tile with 8-frame animation for all tiles.
+            const unsigned int i = ( y * overworld->map.width + x ) * 4;
+            water_tilemap[ i + GFX_TILE_SRCX ] = 0;
+            water_tilemap[ i + GFX_TILE_SRCY ] = 0;
+            water_tilemap[ i + GFX_TILE_ANIM_COUNT ] = 8;
+            water_tilemap[ i + GFX_TILE_ANIM_SPEED ] = 8;
+        }
+    }
+    engine_set_tilemap16( LAYER_GROUP_BG, 0, water_tilemap, overworld->map.width, overworld->map.height );
 
     // Init player.
     overworld->player.vx = 0.0f;
@@ -52,26 +71,26 @@ void ow_update( ow_t * overworld, camera_t * camera )
 
     overworld->player.vx += overworld->player.accx;
 
-    if ( overworld->player.vx > 1.0f )
+    if ( overworld->player.vx > OW_PLAYER_MAXSPEED )
     {
-        overworld->player.vx = 1.0f;
+        overworld->player.vx = OW_PLAYER_MAXSPEED;
     }
-    else if ( overworld->player.vx < -1.0f )
+    else if ( overworld->player.vx < -OW_PLAYER_MAXSPEED )
     {
-        overworld->player.vx = -1.0f;
+        overworld->player.vx = -OW_PLAYER_MAXSPEED;
     }
 
     overworld->player.x += overworld->player.vx;
 
     overworld->player.vy += overworld->player.accy;
 
-    if ( overworld->player.vy > 1.0f )
+    if ( overworld->player.vy > OW_PLAYER_MAXSPEED )
     {
-        overworld->player.vy = 1.0f;
+        overworld->player.vy = OW_PLAYER_MAXSPEED;
     }
-    else if ( overworld->player.vy < -1.0f )
+    else if ( overworld->player.vy < -OW_PLAYER_MAXSPEED )
     {
-        overworld->player.vy = -1.0f;
+        overworld->player.vy = -OW_PLAYER_MAXSPEED;
     }
 
     overworld->player.y += overworld->player.vy;

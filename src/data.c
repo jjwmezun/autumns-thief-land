@@ -1811,7 +1811,53 @@ void data_get_overworld( ow_t * ow )
 						( tile_gfx_args_t ) {
 							.x = 16.0f * ( float )( x ),
 							.y = 16.0f * ( float )( y ),
-							.srcx = 1.0f,
+							.srcx = 8.0f,
+							.srcy = 0.0f
+						}
+					);
+				}
+				break;
+				case OW_OBJ_TYPE_GRASS_TOP:
+				{
+					const uint16_t id = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint16_t x = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint16_t y = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint8_t width = data.data[ ow_pointer++ ];
+					printf( "Overworld grass top with id %u at x: %u, y: %u, width: %u\n", id, x, y, width );
+
+					engine_add_block
+					(
+						0,
+						( tile_gfx_args_t ) {
+							.x = 16.0f * ( float )( x ),
+							.y = 16.0f * ( float )( y ),
+							.srcx = 10.0f,
+							.srcy = 0.0f
+						}
+					);
+				}
+				break;
+				case OW_OBJ_TYPE_GRASS_LEFT:
+				{
+					const uint16_t id = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint16_t x = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint16_t y = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint8_t height = data.data[ ow_pointer++ ];
+					printf( "Overworld grass left with id %u at x: %u, y: %u, height: %u\n", id, x, y, height );
+
+					engine_add_block
+					(
+						0,
+						( tile_gfx_args_t ) {
+							.x = 16.0f * ( float )( x ),
+							.y = 16.0f * ( float )( y ),
+							.srcx = 12.0f,
 							.srcy = 0.0f
 						}
 					);
@@ -1850,6 +1896,29 @@ void data_get_overworld( ow_t * ow )
 
 					ow->player.x = ( float )( x ) * 16.0f;
 					ow->player.y = ( float )( y ) * 16.0f;
+				}
+				break;
+				case OW_OBJ_TYPE_SPRITE_LV_TILE:
+				{
+					const uint16_t id = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint16_t x = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint16_t y = get_uint16_from_bytes( data.data, ow_pointer );
+					ow_pointer += 2;
+					const uint8_t level = data.data[ ow_pointer++ ];
+					printf( "Overworld lv tile sprite with id %u at x: %u, y: %u, level: %u\n", id, x, y, level );
+
+					engine_add_block
+					(
+						0,
+						( tile_gfx_args_t ) {
+							.x = 16.0f * ( float )( x ),
+							.y = 16.0f * ( float )( y ),
+							.srcx = 3.0f,
+							.srcy = 1.0f
+						}
+					);
 				}
 				break;
 				default:

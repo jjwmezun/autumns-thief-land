@@ -10,6 +10,12 @@
 #define GFX_LAYER_TYPE_TILE 3
 #define GFX_LAYER_TYPE_IMG 4
 #define GFX_LAYER_TYPE_BLOCK 5
+#define GFX_LAYER_TYPE_TILEMAP16 6
+
+#define GFX_TILE_SRCX       0
+#define GFX_TILE_SRCY       1
+#define GFX_TILE_ANIM_COUNT 2
+#define GFX_TILE_ANIM_SPEED 3
 
 struct camera_t;
 
@@ -103,6 +109,7 @@ void engine_set_sprite_h( unsigned int layer, sprite_id_t sprite_id, float h );
 void engine_set_sprite_x( unsigned int layer, sprite_id_t sprite_id, float x );
 void engine_set_sprite_y( unsigned int layer, sprite_id_t sprite_id, float y );
 void engine_set_tile_y( unsigned int layer_group, unsigned int layer_id, tile_id_t id, float y );
+void engine_set_tilemap16( unsigned int layer_group, unsigned int layer_id, const char * tilemap, uint_fast16_t width, uint_fast16_t height );
 void engine_sleep( uint16_t ms );
 void engine_update_img_layer_offset( unsigned int layer_group, unsigned int layer, float x, float y );
 unsigned int input_pressed_down();
