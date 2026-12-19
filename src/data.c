@@ -1954,6 +1954,26 @@ unsigned char * data_get_overworld_gfx_data()
 }
 
 // Returns dynamic memory that must be freed by caller.
+unsigned char * data_get_overworld_palette_data()
+{
+	const size_t palette_count = data_get_overworld_palette_count();
+	const size_t after_palette_name_pointers = 2 + palette_count * 4 + data_get_main_palette_count() * 4 + 4;
+	const size_t palette_data_size = palette_count * 8;
+	const size_t palette_length = 14;
+	uint16_t * palette_data = calloc( palette_data_size, sizeof( uint16_t ) );
+	uint32_t pointer = get_uint32_from_bytes( data.data, after_palette_name_pointers );
+	for ( size_t i = 0; i < palette_count; ++i )
+	{
+		for ( size_t j = 0; j < 7; ++j )
+		{
+			uint16_t color = get_uint16_from_bytes( data.data, pointer + palette_length * i + j * 2 );
+			palette_data[ 8 * i + j + 1 ] = color;
+		}
+	}
+	return ( unsigned char * )( palette_data );
+}
+
+// Returns dynamic memory that must be freed by caller.
 unsigned char * data_get_tileset_block_gfx_data( unsigned int n )
 {
 	const size_t after_palette_pointers = 2

@@ -157,7 +157,7 @@ static void state_init_ow( camera_t * camera )
 {
     // Init BG.
     unsigned int bg_color_type = DIR_NONE;
-    color_t bg_color = { 1.0f, 1.0f, 1.0f, 1.0f };
+    color_t bg_color = { 0.345f, 0.722f, 0.973f, 1.0f };
 	engine_set_bg_color_gradient( bg_color_type, bg_color, bg_color );
 
 	// Init texture.
@@ -184,8 +184,8 @@ static void state_init_ow( camera_t * camera )
     free( charset_gfx_data );
 
 	// Init palette.
-	const size_t palette_count = data_get_main_palette_count();
-	unsigned char * colors = data_get_main_palette_data();
+	const size_t palette_count = data_get_overworld_palette_count();
+	unsigned char * colors = data_get_overworld_palette_data();
 	engine_set_palettes( colors, palette_count );
 	free( colors );
 

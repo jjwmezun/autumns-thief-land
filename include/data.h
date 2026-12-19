@@ -76,6 +76,7 @@ color_t data_get_main_palette_color( unsigned int palette, unsigned int color );
 unsigned char * data_get_main_palette_data();
 
 size_t data_get_overworld_palette_count();
+unsigned char * data_get_overworld_palette_data();
 
 // Returns dynamic memory that must be freed by caller.
 unsigned char * data_get_sprite_gfx_data();
